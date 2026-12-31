@@ -24,7 +24,7 @@ let chosen,
   retryTimer,
   clockTimer,
   epoch = 0;
-const uploadKey = () => "delivery.upload." + user.id;
+const uploadKey = () => "delivery.upload." + (basePath ? basePath + "." : "") + user.id;
 const endpoint = () => "uploads/" + upload.id;
 const chooseButton = () =>
   `<button class="drop" data-do="browse" type="button" style="width:100%"><span class="tile">${icon("up")}</span><span><span class="link">Choose a file</span><span class="desktop"> or drop it here</span></span><small>APK up to ${limits.apk} MB · ZIP up to ${limits.zip} MB</small></button>`;
@@ -69,7 +69,7 @@ async function editor(id) {
   }
   if (!apps.length) {
     uploadShell(
-      '<section class="card panel stack"><p>Create an application first.</p><a class="primary" href="/applications">Applications</a></section>',
+      `<section class="card panel stack"><p>Create an application first.</p><a class="primary" href="${basePath}/applications">Applications</a></section>`,
     );
     return;
   }
@@ -85,7 +85,7 @@ async function editor(id) {
    ${field("Description", `<textarea name="description" maxlength="8000" placeholder="What changed or what to test">${clean(b?.note)}</textarea>`, true, true)}
    ${field("Jira link", `<input type="url" name="jiraLink" pattern="https://.+" maxlength="2048" placeholder="https://…" value="${clean(b?.jira)}">`, true, true)}
    <p data-error class="full formerr" role="alert"></p>
-   <div class="full between sep"><small>${b ? "" : limits.chunk + " MiB chunks · Resume within 2 hours of progress"}</small><div class="row"><a href="/builds" class="btn">Cancel</a>${submit(b ? "Save changes" : "Upload build")}</div></div>
+   <div class="full between sep"><small>${b ? "" : limits.chunk + " MiB chunks · Resume within 2 hours of progress"}</small><div class="row"><a href="${listPath}" class="btn">Cancel</a>${submit(b ? "Save changes" : "Upload build")}</div></div>
   </form></div>`;
   if (!b) {
     const drop = $("#drop");
@@ -113,7 +113,7 @@ async function editor(id) {
       const res = await api("builds/" + id, data);
       if (!res.retained)
         alert("This build was outside the retention limit and was removed.");
-      location.assign(res.retained ? exactPath(id) : "/builds");
+      location.assign(res.retained ? exactPath(id) : listPath);
       return;
     }
     if (!chosen) throw Error("Choose a file first.");
@@ -184,7 +184,7 @@ function expired(id) {
   stop();
   forget(id);
   uploadShell(
-    '<div class="card panel stack"><h2>Upload expired or unavailable</h2><p>Temporary uploads expire after two hours without saved progress. Check Builds before starting over.</p><a href="/upload" class="primary">Start over</a></div>',
+    `<div class="card panel stack"><h2>Upload expired or unavailable</h2><p>Temporary uploads expire after two hours without saved progress. Check Builds before starting over.</p><a href="${basePath}/upload" class="primary">Start over</a></div>`,
   );
 }
 function complete() {
@@ -330,6 +330,6 @@ async function transferAction(cmd) {
         if (![404, 410].includes(e.status)) throw e;
       }
       forget(upload.id);
-      location.replace("/upload");
+      location.replace(basePath + "/upload");
   }
 }

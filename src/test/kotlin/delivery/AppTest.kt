@@ -247,4 +247,43 @@ class AppTest {
         assertFalse(Files.exists(store.temp.resolve(id)))
         assertEquals(0,owner.get("/api/builds").data()["builds"].asJsonArray.size())
     }
+
+    @Test fun publicPaths() {
+        assertEquals("/builds",Site("https://builds.company.com/").builds)
+        assertEquals("/builds",Site("https://stage.company.com/builds/").builds)
+        assertEquals("/portal/builds",Site("https://stage.company.com/portal").builds)
+        for (bad in listOf("http://stage.company.com","https://name@host","https://host/a?b",
+            "https://host/a#x","https://host/../x","https://host/x//y","https://host/%2f")) {
+            assertThrows(IllegalArgumentException::class.java) { Site(bad) }
+        }
+    }
+
+    @Test fun prefixRoutingAndOrigin() {
+        val dir = Files.createTempDirectory("prefix")
+        try {
+            testApplication {
+                val store = Store(dir,"https://stage.company.com/builds/")
+                application { delivery(store) }
+                for (path in listOf("", "/", "/app.css", "/app.js", "/1/edit", "/api/session", "/health")) {
+                    assertEquals(path,200,client.get("/builds$path").status.value)
+                }
+                assertEquals(404,client.get("/api/session").status.value)
+                assertTrue(client.get("/builds").bodyAsText().contains("src=\"/builds/app.js\""))
+                suspend fun login(origin: String) = client.post("/builds/api/login") {
+                    header("Origin",origin)
+                    header("X-Delivery","1")
+                    setBody(json.toJson(mapOf("setup" to true,"username" to "dev",
+                        "password" to PASS,"confirm" to PASS)))
+                }
+                assertEquals(403,login("https://stage.company.com/builds").status.value)
+                val response = login("https://stage.company.com")
+                assertEquals(200,response.status.value)
+                val cookie = response.headers["Set-Cookie"]!!
+                assertTrue(cookie.startsWith("__Secure-delivery-"))
+                assertTrue(cookie.contains("Path=/builds",true))
+                assertTrue(cookie.contains("; Secure",true))
+                assertTrue(cookie.contains("HttpOnly",true))
+            }
+        } finally { dir.toFile().deleteRecursively() }
+    }
 }

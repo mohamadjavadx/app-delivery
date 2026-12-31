@@ -41,7 +41,9 @@ const paths = {
 function icon(name) {
   return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
 }
-const logo = `<a href="/builds" class="brand"><svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2159cf"/><path d="M7 23l11 5.7L29 23M7 18l11 5.7L29 18" stroke="#b5d5ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7 12.6 18 7l11 5.6L18 18.4Z" fill="white"/></svg>App Delivery</a>`;
+const basePath = document.body.dataset.base || "";
+const listPath = basePath.endsWith("/builds") ? basePath : basePath + "/builds";
+const logo = `<a href="${listPath}" class="brand"><svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#2159cf"/><path d="M7 23l11 5.7L29 23M7 18l11 5.7L29 18" stroke="#b5d5ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7 12.6 18 7l11 5.6L18 18.4Z" fill="white"/></svg>App Delivery</a>`;
 const choice = (options, sel) =>
   options
     .map((s) => `<option ${sel == s ? "selected" : ""}>${clean(s)}</option>`)
@@ -68,18 +70,18 @@ function pop(title, body) {
 }
 const slab = (a, b = "") =>
   `<div class="heading"><div class="title"><h1>${a}</h1></div>${b}</div>`;
-const back = `<a class="back" href="/builds">${icon("back")}Builds</a>`;
+const back = `<a class="back" href="${listPath}">${icon("back")}Builds</a>`;
 function mast(p) {
   const tabs = ["Builds", ...(qa ? [] : ["Applications", "Users", "Settings"])]
     .map(
       (tab) =>
-        `<a href="/${tab.toLowerCase()}" class="${p === tab.toLowerCase() || (tab === "Builds" && ["upload", "edit"].includes(p)) ? "current" : ""}">${tab}</a>`,
+        `<a href="${tab === "Builds" ? listPath : basePath + "/" + tab.toLowerCase()}" class="${p === tab.toLowerCase() || (tab === "Builds" && ["upload", "edit"].includes(p)) ? "current" : ""}">${tab}</a>`,
     )
     .join("");
-  return `<header><div class="wrap mast">${logo}<nav class="nav">${tabs}</nav><div class="profile"><button data-do="profile" class="profile" aria-expanded="false" aria-label="Account and navigation"><span class="avatar">${clean(user.name.slice(0, 2).toUpperCase())}</span><span class="small">${qa ? "QA" : "Developer"}</span>${icon("v")}</button><div class="pop card" hidden><div class="mobile" style="width:100%;flex-direction:column">${tabs}</div><a href="/account">${icon("user")} My account</a><button data-do="logout">${icon("exit")} Sign out</button></div></div></div></header>`;
+  return `<header><div class="wrap mast">${logo}<nav class="nav">${tabs}</nav><div class="profile"><button data-do="profile" class="profile" aria-expanded="false" aria-label="Account and navigation"><span class="avatar">${clean(user.name.slice(0, 2).toUpperCase())}</span><span class="small">${qa ? "QA" : "Developer"}</span>${icon("v")}</button><div class="pop card" hidden><div class="mobile" style="width:100%;flex-direction:column">${tabs}</div><a href="${basePath}/account">${icon("user")} My account</a><button data-do="logout">${icon("exit")} Sign out</button></div></div></div></header>`;
 }
 function list() {
-  return `<div class="heading"><div class="title"><h1>Builds</h1><span id="count" class="count"></span></div>${qa ? "" : `<a class="primary" href="/upload">${icon("up")}${savedId() ? "Resume upload" : "Upload build"}</a>`}</div>
+  return `<div class="heading"><div class="title"><h1>Builds</h1><span id="count" class="count"></span></div>${qa ? "" : `<a class="primary" href="${basePath}/upload">${icon("up")}${savedId() ? "Resume upload" : "Upload build"}</a>`}</div>
 <div class="tools">
 <div class="search">${icon("search")}<input id="search" type="search" aria-label="Search title, branch or version code" value="${clean(filter.q)}" placeholder="Search title, branch or version code"><kbd>/</kbd></div>
 ${select("app", applications, filter.app, "All apps", "grid")}${select("type", types, filter.type, "All types", "layer")}${select("branch", [...new Set(builds.map((b) => b.branch))], filter.branch, "All branches", "branch")}
@@ -116,7 +118,7 @@ function renderList() {
  <div id="det${b.id}" ${open ? "" : "hidden"} class="info"><div class="exp"><div><b class="small">Release notes</b><p class="note">${clean(b.note || "No description added.")}</p>
  <div class="row">${b.jira ? action("jira", clean(b.jira.startsWith("http") ? "Jira issue" : b.jira), "external", "link", b.id) : ""}${action("latest", "Copy latest link", "link", "link", b.id)}</div></div>
  <div class="data"><span>Build ID</span><span>#${b.id}</span><span>Uploaded</span><span>${clean(new Date(b.created).toLocaleString())}</span><span>File</span><span>${clean(b.filename)}</span><span>Uploaded by</span><span>${clean(b.uploader)}</span>${b.revision ? `<span>Commit</span><code>${clean(b.revision)}</code>` : ""}${b.version ? `<span class="versionextra">Version code</span><span class="versionextra">${b.version}</span>` : ""}</div>
- ${qa ? "" : `<div class="row dactions"><a href="/builds/${b.id}/edit">${icon("edit")}Edit</a>${action("pin", b.pin ? "Unpin" : "Pin", "pin", "", b.id)}${action("delete", "Delete", "trash", "danger push", b.id)}</div>`}</div></div></article>`;
+ ${qa ? "" : `<div class="row dactions"><a href="${listPath}/${b.id}/edit">${icon("edit")}Edit</a>${action("pin", b.pin ? "Unpin" : "Pin", "pin", "", b.id)}${action("delete", "Delete", "trash", "danger push", b.id)}</div>`}</div></div></article>`;
       })
       .join("") ||
     `<div class="empty"><span class="tile">${icon("search")}</span><h2>No matching builds</h2><p class="muted">Try another title, branch or version code.</p>${action("clear", "Clear filters", "", "btn")}</div>`;
@@ -139,10 +141,10 @@ const submit = (label) =>
   `<button type="submit" class="primary">${label}</button>`;
 const originURL = document.body.dataset.origin;
 const query = new URLSearchParams(location.search);
-const exactPath = (id) => "/builds?build=" + id;
+const exactPath = (id) => listPath + "?build=" + id;
 const savedId = () => {
   try {
-    return localStorage.getItem("delivery.upload." + user.id) || "";
+    return localStorage.getItem("delivery.upload." + (basePath ? basePath + "." : "") + user.id) || "";
   } catch {
     return "";
   }
@@ -166,7 +168,7 @@ async function api(path, data, options = {}) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(data);
   }
-  const response = await fetch("/api/" + path, {
+  const response = await fetch(basePath + "/api/" + path, {
     method: data === undefined ? "GET" : "POST",
     ...options,
     body,
@@ -265,7 +267,7 @@ function signIn({ state, secret }) {
     );
   } else {
     const instructions = enroll
-      ? `<p class="muted">Scan this code with your authenticator app, then enter the six digits it shows.</p><div class="qr"><img src="/api/enrollment.svg" alt="Authenticator enrollment QR code"></div><details><summary>Enter a setup key manually</summary><code class="copyable">${clean(secret)}</code></details>`
+      ? `<p class="muted">Scan this code with your authenticator app, then enter the six digits it shows.</p><div class="qr"><img src="${basePath}/api/enrollment.svg" alt="Authenticator enrollment QR code"></div><details><summary>Enter a setup key manually</summary><code class="copyable">${clean(secret)}</code></details>`
       : '<p class="muted">Enter the six-digit code from your authenticator app.</p>';
     form(
       "auth",
@@ -309,7 +311,7 @@ function showList() {
   renderList();
   if (!builds.length)
     $("#items").innerHTML =
-      `<div class="empty">${icon("box")}<h2>No builds yet</h2>${qa ? "Builds will appear here after upload." : apps.length ? '<a class="link" href="/upload">Upload the first build</a>' : '<a class="link" href="/applications">Create an application to get started</a>'}</div>`;
+      `<div class="empty">${icon("box")}<h2>No builds yet</h2>${qa ? "Builds will appear here after upload." : apps.length ? `<a class="link" href="${basePath}/upload">Upload the first build</a>` : `<a class="link" href="${basePath}/applications">Create an application to get started</a>`}</div>`;
   if (target) $("#b" + target.id).scrollIntoView({ block: "center" });
 }
 function timeLabel(ms) {
@@ -331,8 +333,9 @@ async function init() {
   }
   user = session.user;
   qa = user.role === "QA";
-  const edit = location.pathname.match(/^\/builds\/(\d+)\/edit$/);
-  page = edit ? "edit" : location.pathname.slice(1);
+  const path = location.pathname.replace(/\/$/, "");
+  const edit = path.startsWith(listPath + "/") && path.slice(listPath.length).match(/^\/(\d+)\/edit$/);
+  page = edit ? "edit" : path.slice(basePath.length + 1);
   if (
     ![
       "builds",
@@ -424,7 +427,7 @@ document.addEventListener("click", async (e) => {
       }
       case "logout":
         await api("logout", {});
-        location.assign("/login");
+        location.assign(basePath + "/login");
         break;
       case "toggle":
         expanded = expanded === b.id ? null : b.id;
@@ -433,7 +436,7 @@ document.addEventListener("click", async (e) => {
         break;
       case "clear":
         filter = {};
-        history.replaceState(null, "", "/builds");
+        history.replaceState(null, "", listPath);
         showListAfterClear();
         break;
       case "pinned":
@@ -443,12 +446,12 @@ document.addEventListener("click", async (e) => {
         renderList();
         break;
       case "download":
-        location.assign("/builds/" + b.id + "/download");
+        location.assign(listPath + "/" + b.id + "/download");
         break;
       case "qr":
         pop(
           "Build #" + b.id,
-          `<img width="100%" src="/api/builds/${b.id}/qr" alt="QR code for this build"><p class="txt">${clean(b.title || b.branch)}</p><small>Sign in on your phone to download this file.</small>${action("copy", "Copy build link", "link", "btn", b.id)}`,
+          `<img width="100%" src="${basePath}/api/builds/${b.id}/qr" alt="QR code for this build"><p class="txt">${clean(b.title || b.branch)}</p><small>Sign in on your phone to download this file.</small>${action("copy", "Copy build link", "link", "btn", b.id)}`,
         );
         break;
       case "copy":
@@ -458,7 +461,7 @@ document.addEventListener("click", async (e) => {
       case "latest":
         await copy(
           originURL +
-            `/apps/${b.appId}/latest?branch=${encodeURIComponent(b.branch)}&type=${b.type.toLowerCase()}`,
+            `${basePath}/apps/${b.appId}/latest?branch=${encodeURIComponent(b.branch)}&type=${b.type.toLowerCase()}`,
         );
         break;
       case "jira":
@@ -476,7 +479,7 @@ document.addEventListener("click", async (e) => {
           return;
         const result = await api("builds/" + id, { pin: !b.pin });
         if (!result.retained) {
-          location.assign("/builds");
+          location.assign(listPath);
           return;
         }
         b.pin = !b.pin;
@@ -490,7 +493,7 @@ document.addEventListener("click", async (e) => {
           )
         ) {
           await api("builds/" + id, undefined, { method: "DELETE" });
-          location.assign("/builds");
+          location.assign(listPath);
         }
         break;
       default:

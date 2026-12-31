@@ -14,11 +14,14 @@ import java.sql.Connection
 private const val CLAIM_SECONDS = 600
 private const val SESSION_SECONDS = 30 * 86400
 private const val PUBLIC_USER = "u.id, u.name, u.role"
-private fun Store.cookieName() = if (secure) "__Host-delivery" else "delivery"
+private fun Store.cookieName() = when {
+    site.base.isEmpty() -> if (secure) "__Host-delivery" else "delivery"
+    else -> (if (secure) "__Secure-delivery-" else "delivery-") + hash(site.base).take(16)
+}
 fun ApplicationCall.key(store: Store) = hash(request.cookies[store.cookieName()].orEmpty())
 
 fun ApplicationCall.setSession(store: Store, value: String, seconds: Int) {
-    response.cookies.append(Cookie(store.cookieName(), value, path = "/", secure = store.secure, httpOnly = true,
+    response.cookies.append(Cookie(store.cookieName(), value, path = store.site.base.ifEmpty { "/" }, secure = store.secure, httpOnly = true,
         maxAge = seconds, extensions = mapOf("SameSite" to "Lax")))
 }
 

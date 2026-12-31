@@ -1,6 +1,5 @@
 package delivery
 
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -37,23 +36,19 @@ fun Connection.one(sql: String, vararg args: Any?) = query(sql, *args).firstOrNu
 fun Connection.settings() = one("SELECT retention,apk,zip,chunk,lastUsed,tokenHash IS NOT NULL AS tokenActive FROM settings")!!
 
 /** One connection per process. Never perform network transfers inside a transaction. */
-class Store(val root: Path, val origin: String, val clock: () -> Long = ::now) : AutoCloseable {
+class Store(val root: Path, publicUrl: String, val clock: () -> Long = ::now) : AutoCloseable {
+    val site = Site(publicUrl)
+    val origin = site.origin
     val temp = Files.createDirectories(root.resolve("temp"))
     val files = Files.createDirectories(root.resolve("files"))
     private val dbDir = Files.createDirectories(root.resolve("database"))
     private val db = DriverManager.getConnection("jdbc:sqlite:${dbDir.resolve("delivery.db")}")
-    val secure = origin.startsWith("https://")
+    val secure = site.secure
     val ceiling = (System.getenv("FILE_CEILING_MB") ?: "499").toInt().also { require(it in 450..100000) }
     val maxChunk = (ceiling * 1_000_000L / 1048576L).toInt()
     val vault = Vault(dbDir.resolve("totp.key"))
 
     init {
-        val u = URI(origin)
-        require(u.host != null && u.rawAuthority != null && u.userInfo == null &&
-            origin == "${u.scheme}://${u.rawAuthority}" &&
-            (secure || (u.scheme == "http" && u.host in listOf("localhost", "127.0.0.1")))) {
-            "Set PUBLIC_URL to a single HTTPS origin, or HTTP on localhost."
-        }
         db.createStatement().use {
             it.execute("PRAGMA foreign_keys=ON")
             it.execute("PRAGMA journal_mode=WAL")

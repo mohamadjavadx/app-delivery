@@ -42,7 +42,7 @@ fun Fields.field(key: String, max: Int = 160, required: Boolean = false): String
 fun ApplicationCall.id() = parameters["id"]?.toLongOrNull() ?: fail(400, "Invalid ID.")
 fun main(args: Array<String>) {
     val store = Store(Path.of(System.getenv("DATA_DIR") ?: "data"),
-        (System.getenv("PUBLIC_URL") ?: "http://localhost:8080").trimEnd('/'))
+        (System.getenv("PUBLIC_URL") ?: "http://localhost:8080"))
     if (args.isNotEmpty()) {
         store.use { recover(it, args) }
         return
@@ -57,6 +57,7 @@ fun Application.delivery(store: Store) {
         defaultEncoding = "UTF-8"
         templateExceptionHandler = TemplateExceptionHandler.RETHROW_HANDLER
     }
+    install(IgnoreTrailingSlash)
     install(StatusPages) {
         exception<Problem> { call, e -> call.reply(mapOf("error" to e.message), e.status) }
         exception<Throwable> { call, e ->
@@ -77,7 +78,7 @@ fun Application.delivery(store: Store) {
             "default-src 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'")
         val req = call.request
         if (req.httpMethod != HttpMethod.Get && req.httpMethod != HttpMethod.Head &&
-            !(req.httpMethod == HttpMethod.Post && req.path() == "/api/builds")) {
+            !(req.httpMethod == HttpMethod.Post && req.path().removeSuffix("/") == store.site.base + "/api/builds")) {
             val origin = req.header("Origin")
             if (req.header("X-Delivery") != "1" || (origin != null && origin != store.origin))
                 fail(403, "Use the configured application origin.")
@@ -85,7 +86,7 @@ fun Application.delivery(store: Store) {
     }
     monitor.subscribe(ApplicationStopped) { store.close() }
     val sessions = uploads(store)
-    routing {
+    fun Route.portal() {
         get("/health") { call.respondText("OK") }
         authRoutes(store)
         adminRoutes(store)
@@ -98,13 +99,17 @@ fun Application.delivery(store: Store) {
                 call.respondText(text, if (asset.endsWith(".css")) ContentType.Text.CSS else ContentType.parse("text/javascript"))
             }
         }
-        for (route in listOf("/", "/login", "/verify", "/setup-totp", "/builds", "/upload", "/builds/{id}/edit",
-            "/applications", "/users", "/settings", "/account")) {
+        for (route in listOf("/", "/login", "/verify", "/setup-totp", "/upload", "${store.site.collection}/{id}/edit",
+            "/applications", "/users", "/settings", "/account", store.site.collection).filter { it.isNotEmpty() }) {
             get(route) {
                 val output = java.io.StringWriter()
-                template.getTemplate("app.ftlh").process(mapOf("origin" to store.origin), output)
+                template.getTemplate("app.ftlh").process(mapOf("origin" to store.origin, "base" to store.site.base), output)
                 call.respondText(output.toString(), ContentType.Text.Html)
             }
         }
+    }
+    routing {
+        if (store.site.base.isEmpty()) portal()
+        else route(store.site.base) { portal() }
     }
 }

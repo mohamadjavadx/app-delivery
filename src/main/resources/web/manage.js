@@ -25,7 +25,7 @@ async function management(section) {
             line(
               a.name,
               "Application ID " + a.id,
-              `<a href="/builds?app=${a.id}" class="link">View builds</a>` +
+              `<a href="${listPath}?app=${a.id}" class="link">View builds</a>` +
                 action("rename", "Rename", "", "btn", a.id),
             ),
           )
@@ -41,7 +41,7 @@ async function management(section) {
             u.name,
             `${u.role} · ${u.active ? "Active" : "Disabled"} · ${u.enrolled ? "TOTP enabled" : "Enrollment pending"}`,
             u.id === user.id
-              ? '<a class="link" href="/account">My account</a>'
+              ? `<a class="link" href="${basePath}/account">My account</a>`
               : action("manage", "Manage", "", "btn", u.id),
           ),
         )
@@ -203,7 +203,7 @@ async function manageAction(cmd, id) {
         async (d) => {
           if (d.confirm !== d.password) throw Error("Passwords do not match.");
           await api("account", d);
-          location.assign("/login");
+          location.assign(basePath + "/login");
         },
       );
       break;

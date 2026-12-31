@@ -132,7 +132,7 @@ private suspend fun ApplicationCall.ci(store: Store): Long = withContext(Dispatc
 fun Route.buildRoutes(store: Store) {
     post("/api/builds") {
         val id = call.ci(store)
-        call.reply(mapOf("id" to id,"url" to "${store.origin}/builds?build=$id"),201)
+        call.reply(mapOf("id" to id,"url" to "${store.origin}${store.site.builds}?build=$id"),201)
     }
     get("/api/builds") {
         val user = call.user(store)
@@ -148,9 +148,9 @@ fun Route.buildRoutes(store: Store) {
         call.user(store)
         val id = call.id()
         store.tx { one("SELECT id FROM builds WHERE id=?",id) } ?: fail(404, "Build unavailable.")
-        call.qr("${store.origin}/builds?build=$id")
+        call.qr("${store.origin}${store.site.builds}?build=$id")
     }
-    get("/builds/{id}/download") {
+    get("${store.site.collection}/{id}/download") {
         call.user(store)
         val b = store.tx { one("SELECT filename,storage FROM builds WHERE id=?",call.id()) }
             ?: fail(404,"Build unavailable.")
@@ -164,7 +164,7 @@ fun Route.buildRoutes(store: Store) {
         val params = call.request.queryParameters
         val branch = params["branch"].orEmpty().encodeURLParameter()
         val type = params["type"].orEmpty().encodeURLParameter()
-        call.respondRedirect("/builds?app=${call.id()}&branch=$branch&type=$type&latest=1")
+        call.respondRedirect("${store.site.builds}?app=${call.id()}&branch=$branch&type=$type&latest=1")
     }
     post("/api/builds/{id}") {
         call.user(store,true)
