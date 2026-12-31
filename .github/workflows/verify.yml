@@ -20,3 +20,5 @@ jobs:
           java-version: '17'
       - run: ./gradlew --no-daemon test
       - run: docker build --tag app-delivery:ci .
+      - name: Exercise isolated Compose and Nginx deployments
+        run: ./tests/integration.sh
