@@ -4,36 +4,35 @@ A self-hosted Android build portal for developers and QA. Publish APKs from GitL
 
 **Downloads require sign-in.** All Developers and QA users can see every application. The global CI token can only upload APKs.
 
-[Desktop preview](docs/builds.svg) · [Mobile preview](docs/mobile.svg) · [Deployment notes](docs/operations.md)
+[Desktop preview](docs/builds.svg) · [Mobile preview](docs/mobile.svg) · [Deploy](docs/deployment.md) · [Operate](docs/operations.md)
 
 ![Design preview of build history with an expanded Stage build and sample data](docs/builds.svg)
 
-## Run locally
+## Deploy with Docker Compose
+
+Get the operator bundle from [Releases](https://github.com/mohamadjavadx/app-delivery/releases) or the [Verify artifacts](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml). Extract it and enter the directory. Release bundles select the image version. For unreleased builds provide your own image and version.
 
 ```sh
-git clone https://github.com/mohamadjavadx/app-delivery.git
-cd app-delivery
-docker compose up --build -d
+cp .env.example .env
+nano .env
+./scripts/check.sh
+docker compose pull
+./scripts/init.sh    # Once, only for a brand-new empty installation
+docker compose up -d
 ```
 
-1. Open [localhost:8080](http://localhost:8080). **Keep access private until setup finishes.** The first person to submit credentials reserves the Developer account for ten minutes. Verify a six-digit code in an authenticator app to complete setup.
-2. Add an application under **Applications**. Use **Upload build** to publish a file. A blank title displays the branch name. Version code is optional.
-3. Create a QA user under **Users**. Share the exact build link or use **Copy latest link** for the newest build on that application, branch and build type. For phone access, configure a reachable HTTPS address first.
+Keep the service private until the first Developer verifies TOTP. Add an application and create QA accounts. For existing data skip initialization and read the [upgrade and backup guide](docs/operations.md).
 
-Browser uploads resume after interruptions. Reopen **Upload build** in the same browser and reselect the original file within two hours of the last saved chunk. By default, each group keeps three unpinned builds plus every pin.
+Set `PUBLIC_URL` to `https://builds.company.com` or `https://stage.company.com/builds`. Preserve the prefix at the proxy. See [Nginx examples](nginx/) and [configuration](docs/deployment.md).
 
-## GitLab CI
+## Android CI
 
-Generate a token in **Settings**. Copy [upload.sh](examples/upload.sh) into your Android project. Set `DISTRIBUTION_URL`, `APPLICATION_ID` and a masked, protected `DISTRIBUTION_TOKEN` in GitLab. Run with Bash and curl 7.76 or newer.
-
-```sh
-bash examples/upload.sh stage path/to/approved.apk
-```
-
-The [example job](examples/gitlab-ci.yml) starts manually on the protected default branch. Adjust the artifact path and producer job, then change `when: manual` to `when: on_success` for automatic delivery. Build types are `stage`, `prelive` and `live`.
+Use the [GitLab example](examples/gitlab-ci.yml) and [upload script](examples/upload.sh) with the full `DISTRIBUTION_URL`, numeric `APPLICATION_ID` and a protected, masked `DISTRIBUTION_TOKEN` generated in Settings. Run `bash examples/upload.sh stage path/to/approved.apk` on a trusted runner.
 
 ## Development
 
-Kotlin, Ktor, FreeMarker, vanilla JavaScript and SQLite. With JDK 17, use `./gradlew test` and `./gradlew run`. Local runs use `./data`. Docker uses a named volume at `/data`.
+Kotlin, Ktor, SQLite, FreeMarker and vanilla JavaScript. Use JDK 17 and `./gradlew test`, then `./gradlew run` for local development with a private `./data` directory. Keep development data separate from production. Build locally with `docker build -t app-delivery:internal-01 .` or generate the operator bundle on Linux with `./scripts/package.sh`.
+
+Publishing a stable GitHub release tagged `vMAJOR.MINOR.PATCH` runs verification, publishes a versioned multi-platform image to GHCR and attaches the deployment archive. Ordinary pushes only verify and produce a CI artifact.
 
 [MIT license](LICENSE)

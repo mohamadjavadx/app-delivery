@@ -1,40 +1,82 @@
-# Deploying App Delivery
+# App Delivery operations
 
-## One instance, one persistent volume
+Work from the deployment directory. Use the same local Docker daemon and Compose project for every operation. Never run two writers. Keep automatic container updaters and other operators out of the maintenance window.
 
-Run a single writer. The Compose service binds the host port to loopback. Keep the volume on a local filesystem and mount all of `/data` together. Do not serve it from a web server.
+## Routine checks
 
-| Directory | Contents |
-| --- | --- |
-| `database/` | SQLite, WAL and the `totp.key` required to decrypt authenticator secrets |
-| `temp/` | Incomplete transfers |
-| `files/` | Published binaries with server-generated names |
+```sh
+./scripts/check.sh
+docker compose ps
+docker compose logs --tail=100 -f delivery
+docker compose restart delivery
+docker compose stop delivery
+docker compose start delivery
+```
 
-For the first boot, keep access restricted until the intended Developer has enrolled TOTP. Visiting the login page alone does not reserve the account. Use individual accounts. All Developers can change global settings, manage users, remove builds and rotate the CI token.
+Run the commands individually as needed. `check.sh` reads the effective Compose model and checks ports, image availability, configuration, mount identity, permissions and space where available. It does not write application data. A read-only inspection cannot guarantee a real write or detect all filesystem policies. Fix ERRORs and review WARNINGs. Run again after pulling the image. Port checks assume the daemon is local.
 
-## HTTPS and phones
+- `GET /health/live` checks the HTTP process. `GET /health/ready` and the legacy `GET /health` check SQLite and small filesystem write probes. Prepend the configured prefix. A successful probe returns 200 with OK. Readiness failure returns 503 without diagnostic details.
+- Docker probes both from inside the container. Allow 45 seconds for startup. Three failed checks at 30-second intervals mark the container unhealthy. Health alone does not restart the container. Failed exits retry up to five times. Arrange host startup with `docker compose up -d` after a reboot.
+- Watch for low storage in the log and check `df -h` on the host. The warning starts below the larger of 1 GB or twice the maximum file size. It resets when space recovers. Settings reports published file usage and available storage. Budget for pins, historical branches, temporary files, logs and separate backups.
+- Browser uploads expire after two hours without confirmed progress. Reopen Upload build in the same browser and select the original file. Polling does not extend expiry. The server does not unpack or inspect uploads. Only distribute trusted files.
 
-Set `PUBLIC_URL=https://builds.example.org` in the Compose `.env` file, replacing the hostname. Use an origin without a path. Recreate the service with `docker compose up -d`. Set up TLS at the reverse proxy and forward requests to `127.0.0.1:8080`. Keep server and phone clocks synchronized. Check `/health` for a basic process response.
+## Backup
 
-- Preserve the browser's Origin header. Forward cookies, Authorization, Upload-Offset, X-Delivery and query strings. Allow GET, POST, PATCH and DELETE. Disable proxy caching.
-- Allow at least 500,000,000 request bytes for the default 499 MB file ceiling, including multipart overhead. Set appropriate timeouts for slow connections. Disable proxy request buffering where supported if you want streaming through the proxy.
-- **Settings** starts at 100 MB per APK, 450 MB per manual ZIP and 5 MiB per browser chunk. One MB is 1,000,000 bytes and one MiB is 1,048,576. A session keeps its original limit and chunk size. To raise the ceiling, increase the proxy limit and pass `FILE_CEILING_MB` to the container.
-- Check a real phone can resolve the host and reach it over your network or VPN. A QR code opens an authenticated page. Direct file requests without a valid browser session return HTTP 401.
-- A paused upload expires after two hours without confirmed progress. Refreshing does not extend the deadline. The browser checks the file fingerprint on reselection. Closing the page suspends transfers.
+```sh
+./scripts/backup.sh
+```
 
-## CI and retention
+Back up daily and immediately before each upgrade. The script uses the existing image as a local helper, stops a running service for a consistent snapshot, archives `database/` (SQLite, WAL and `totp.key`), `files/` and `temp/`, and verifies the SQLite copy, key size and published file lengths. The service stays offline during compression and verification. The script starts it again on success or ordinary failure if it was running. If it was stopped it stays stopped. After a host failure, check `docker compose ps` manually.
 
-Use the stable numeric application ID shown in **Applications**. The script sends one multipart request per APK. It uses the merge request source branch or ref, and accepts overrides via `BRANCH` and `TITLE`. Set `VERSION_CODE` when available. The server counts bytes and does not parse, sign or validate the APK contents. Upload only approved binaries from trusted sources.
+Keep the timestamped `backups/*.tar.gz` and corresponding `.sha256` together. Store encrypted copies off-host with restricted access. Archives contain account and session data, TOTP keys and private binaries. A checksum detects corruption, not malicious replacement. Restore only backups you trust. Retain `.env`, the image digest and TLS configuration separately. Allow space for the archive and an extracted database in the operator's temporary directory. Archive expiration is an operator policy.
 
-Keep the token out of untrusted pipelines. Scope the pilot to a protected branch and verify the exact output before enabling automatic delivery. An ambiguous network failure can occur after a successful upload. Check the portal before retrying because separate submissions create separate builds. To roll back delivery, disable the job and revoke its token.
+### First upgrade from the original Compose file
 
-Automatic cleanup uses publication order within each application, branch and type. Pins sit outside the limit. Lowering retention, unpinning or moving a build can permanently delete files immediately. Monitor free disk space, especially for pinned builds and old branches.
+Keep the original project name and `DATA_PATH=delivery-data`. Save the old Compose file and image ID. Confirm the actual volume and tag the local image for rollback before replacing any files:
 
-## Backup and recovery
+```sh
+cid=$(docker compose ps -aq delivery)
+docker inspect "$cid" --format '{{json .Mounts}}'
+docker image tag "$(docker inspect "$cid" --format '{{.Image}}')" app-delivery:before-upgrade
+```
 
-Stop the service with `docker compose stop delivery` before taking a consistent backup of the entire volume. Protect that backup like credentials. Restart with `docker compose start delivery`. Restore to a separate, isolated instance with the same image and an empty volume before relying on a backup. Verify login, an exact download, a latest link and a resumed upload. Do not use `docker compose down -v` to upgrade.
+Copy the new operator files into the existing project directory, preserving the volume and `.env`. Merge the example settings, specifying the incoming version and existing URL. Do not run init. Check the resolved mount and back up **before** replacing the container. The backup helper uses the existing container's image even if a new version has been configured. If the original container no longer exists, pull a compatible image first. Retain the original Compose definition for rollback to the old image which lacks the new probe.
 
-Another Developer can reset a password or authenticator under **Users**. If every Developer is locked out, an operator with volume access can stop the service and run the interactive recovery command for an existing Developer.
+## Restore, move or change storage
+
+1. On the source, verify the current mount. For a migration, stop writes and run `docker compose stop delivery` before `./scripts/backup.sh` so the source stays offline. Preserve the original volume.
+2. On a separate host or in a **different Compose project** with its own port, use the same version and isolated storage. Set `DATA_PATH=delivery-data` for a named volume or use a fresh directory owned by 10001:10001 for a bind mount. This works in either direction. Transfer the archive and checksum securely.
+3. Pull or load the image, then run `./scripts/check.sh`. **Skip init.** Restore can prepare a missing named volume. For replacement of existing data, retain another independent backup.
+
+```sh
+./scripts/restore.sh /protected/path/backup.tar.gz
+docker compose up -d
+docker compose ps
+```
+
+The script checks the checksum and SQLite integrity before stopping a running service. Existing data requires typing `RESTORE` and a safety backup. Expect downtime for backup, staged extraction and replacement. It restores files as the app UID and GID with archived modes. It restarts only a previously running service after a safe operation. If extraction or the swap fails, leave it stopped. Preserve the entire mount including `.restore-in-progress/old` and `new`. Restore a verified backup to a fresh location instead of guessing which parts are complete.
+
+**Restore drill.** Keep the target private. Verify readiness, a known TOTP login, user roles, application IDs and a downloaded file against its original hash. Try a QR and latest link through the target hostname. Test resuming only if the original upload is still valid and the browser has its session. For a move, switch DNS or proxy only after these checks. Keep the old instance stopped. Review restored sessions and rotate the CI token if an older backup could reactivate revoked access.
+
+## Upgrade and rollback
+
+1. Record current image version, digest, project name, `.env` and operator files. Read release notes. Stop writes and take a verified backup. Preserve the old image.
+2. Update the operator files from the new archive. Never replace data or `.env` with template values. Set `APP_VERSION` to the new release or pinned digest. Keep `DATA_PATH` and the project name unchanged.
+3. Run the following and test a login and download through HTTPS.
+
+```sh
+docker compose pull
+./scripts/check.sh
+docker compose up -d
+docker compose ps
+docker compose logs --tail=100 delivery
+```
+
+**Rollback** with a compatible schema by restoring the previous operator files and image reference, then running `docker compose up -d`. Pull the old version first if necessary. This version uses SQLite `user_version=1`. It initializes schema 1 on explicit fresh initialization and refuses unknown schemas. There is no automatic downgrade. If a future migration is incompatible or compatibility is unknown, stop the new service, preserve its data and restore the pre-upgrade backup with the matching version to a separate target. Writes since that backup will need reconciliation. Never delete a volume to fix a failed upgrade.
+
+## Developer recovery
+
+Another Developer can reset a password or authenticator in Users. For total lockout, restrict access, stop the service and run the interactive recovery command with the name of an existing Developer.
 
 ```sh
 docker compose stop delivery
@@ -42,4 +84,16 @@ docker compose run --rm --no-deps delivery recover USERNAME
 docker compose start delivery
 ```
 
-Restrict access while the recovered user logs in and enrolls again. Recovery revokes that user's sessions and leaves first-account setup closed.
+Recovery revokes that account's sessions and requires TOTP enrollment at the next sign-in. It does not reopen first-account registration. Confirm recovery before restoring normal access.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Empty mount, missing key or first login unexpectedly appears | Restrict access, stop and check project name, mount and the matching database/key backup. Do not initialize again. |
+| Cannot pull | Confirm the release exists, registry credentials and architecture. For an internal image load the matching tag locally. |
+| 502 or unhealthy | Check container logs, host port, disk, SQLite file, UID 10001 and proxy prefix. Test the ready URL on loopback. |
+| 401 or 403 | Check sign-in, TOTP clock, exact public origin, cookie scope, HTTPS and proxy headers. CI tokens cannot download files. |
+| 404 after moving | Preserve the prefix on proxy_pass, including for assets and the base page. Set the same full PUBLIC_URL in CI. |
+| 413 or stalled upload | Check proxy body limit and timeouts, storage, file ceiling, Developer settings, PATCH and request buffering. |
+| Wrong artifact or failing CI | Disable the delivery job, verify the approved path and rotate the upload token if required. Existing build jobs can run independently. |
