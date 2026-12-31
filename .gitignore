@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+out/
+.env
+.env.*
+!.env.example
+data/
+*.db*
+*.apk
+*.zip
+*.jks
+*.keystore
+*.pem
+*.log
+.DS_Store
