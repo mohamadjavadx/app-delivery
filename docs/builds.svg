@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1000" viewBox="0 0 1160 1000" role="img">
+<title>App Delivery build history with a Stage build expanded</title>
+<rect width="100%" height="100%" fill="#f6f8fa"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#19262e" font-size="14">
+<rect x="0" y="0" width="1160" height="70" rx="0" fill="white" stroke="#dee4e7"/>
+<g transform="translate(32 17)"><rect width="36" height="36" rx="10" fill="#2159cf"></rect><path d="M7 23l11 5.7L29 23M7 18l11 5.7L29 18" stroke="#b5d5ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M7 12.6 18 7l11 5.6L18 18.4Z" fill="white"></path></g>
+<text x="78" y="42" font-size="20" font-weight="700" fill="#19262e">App Delivery</text>
+<text x="255" y="41" font-size="14" font-weight="600" fill="#2159cf">Builds</text>
+<rect x="254" y="68" width="46" height="2" rx="0" fill="#2159cf" stroke="#2159cf"/>
+<text x="336" y="41" font-size="14" font-weight="400" fill="#5f6e79">Applications</text>
+<text x="454" y="41" font-size="14" font-weight="400" fill="#5f6e79">Users</text>
+<text x="531" y="41" font-size="14" font-weight="400" fill="#5f6e79">Settings</text>
+<rect x="989" y="18" width="34" height="34" rx="17" fill="#e6edff" stroke="none"/>
+<text x="997" y="40" font-size="14" font-weight="600" fill="#284e97">AL</text>
+<text x="1033" y="40" font-size="13" font-weight="400" fill="#19262e">Developer</text>
+<g transform="translate(1109 27)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m6 9 6 6 6-6"></path></g></g>
+<text x="32" y="136" font-size="30" font-weight="700" fill="#19262e">Builds</text>
+<rect x="136" y="114" width="30" height="25" rx="9" fill="#e8edf1" stroke="none"/>
+<text x="147" y="132" font-size="13" font-weight="600" fill="#5f6e79">6</text>
+<rect x="978" y="102" width="150" height="42" rx="9" fill="#2159cf" stroke="none"/>
+<g transform="translate(993 114)"><g transform="scale(0.75)" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 16V3m-5 5 5-5 5 5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="1022" y="129" font-size="15" font-weight="600" fill="white">Upload build</text>
+<rect x="32" y="168" width="452" height="42" rx="8" fill="white" stroke="#dee4e7"/>
+<g transform="translate(45 180)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM16 16l5 5"></path></g></g>
+<text x="74" y="194" font-size="14" font-weight="400" fill="#5f6e79">Search title, branch or version code</text>
+<rect x="495" y="168" width="159" height="42" rx="8" fill="white" stroke="#dee4e7"/>
+<g transform="translate(507 180)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"></path></g></g>
+<text x="535" y="194" font-size="14" font-weight="400" fill="#19262e">All apps</text>
+<g transform="translate(628 181)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m6 9 6 6 6-6"></path></g></g>
+<rect x="665" y="168" width="159" height="42" rx="8" fill="white" stroke="#dee4e7"/>
+<g transform="translate(677 180)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"></path></g></g>
+<text x="705" y="194" font-size="14" font-weight="400" fill="#19262e">All types</text>
+<g transform="translate(798 181)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m6 9 6 6 6-6"></path></g></g>
+<rect x="835" y="168" width="159" height="42" rx="8" fill="white" stroke="#dee4e7"/>
+<g transform="translate(847 180)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 3v13m0 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM18 8c0 7-12 3-12 8"></path></g></g>
+<text x="875" y="194" font-size="14" font-weight="400" fill="#19262e">All branches</text>
+<g transform="translate(968 181)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m6 9 6 6 6-6"></path></g></g>
+<rect x="1005" y="168" width="123" height="42" rx="8" fill="white" stroke="#dee4e7"/>
+<g transform="translate(1021 180)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M15 3l6 6-2 1-4.5 4.5-.5 4L5.5 10l4-.5L14 5zM9.5 14.5 3 21"></path></g></g>
+<text x="1051" y="194" font-size="14" font-weight="600" fill="#19262e">Pinned</text>
+<rect x="32" y="230" width="1096" height="710" rx="14" fill="white" stroke="#dee4e7"/>
+<rect x="33" y="231" width="1094" height="44" rx="12" fill="#fafbfd" stroke="none"/>
+<text x="89" y="257" font-size="13" font-weight="600" fill="#5f6e79">Build</text>
+<text x="451" y="257" font-size="13" font-weight="600" fill="#5f6e79">Type</text>
+<text x="562" y="257" font-size="13" font-weight="600" fill="#5f6e79">Version code</text>
+<text x="681" y="257" font-size="13" font-weight="600" fill="#5f6e79">Size</text>
+<text x="790" y="257" font-size="13" font-weight="600" fill="#5f6e79">Uploaded</text>
+<rect x="33" y="275" width="1094" height="255" rx="0" fill="#fcfdff" stroke="none"/>
+<rect x="32" y="275" width="3" height="255" rx="0" fill="#2159cf" stroke="none"/>
+<path d="M33 275H1127" stroke="#dee4e7"/>
+<g transform="translate(54 306)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m6 9 6 6 6-6"></path></g></g>
+<text x="89" y="309" font-size="16" font-weight="600" fill="#19262e">Offline reading mode</text>
+<text x="89" y="331" font-size="13" font-weight="400" fill="#5f6e79">Reader</text>
+<g transform="translate(145 318)"><g transform="scale(0.625)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 3v13m0 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM18 8c0 7-12 3-12 8"></path></g></g>
+<text x="166" y="331" font-size="13" font-weight="400" fill="#5f6e79">feature/offline</text>
+<rect x="451" y="303" width="78" height="25" rx="6" fill="#fff3dd" stroke="none"/>
+<rect x="461" y="313" width="6" height="6" rx="3" fill="#e49715" stroke="none"/>
+<text x="473" y="320" font-size="13" font-weight="600" fill="#915200">Stage</text>
+<text x="562" y="320" font-size="14" font-weight="400" fill="#19262e">827</text>
+<text x="681" y="320" font-size="14" font-weight="400" fill="#19262e">41.6 MB</text>
+<text x="790" y="320" font-size="13" font-weight="400" fill="#19262e">4 min ago</text>
+<rect x="905" y="298" width="115" height="36" rx="8" fill="#f0f5ff" stroke="#dce7fb"/>
+<g transform="translate(916 307)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v13m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="940" y="321" font-size="14" font-weight="600" fill="#2159cf">Download</text>
+<g transform="translate(1042 307)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM20 14h1v3M14 20v1h3M20 20h1v1h-1zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"></path></g></g>
+<g transform="translate(1086 307)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<path d="M89 357H1104" stroke="#dee4e7"/>
+<text x="89" y="386" font-size="14" font-weight="600" fill="#19262e">Release notes</text>
+<text x="89" y="410" font-size="14" font-weight="400" fill="#5f6e79">Save an article, switch to airplane mode and open it again from the library.</text>
+<g transform="translate(89 427)"><g transform="scale(0.6666666666666666)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<text x="112" y="440" font-size="13" font-weight="600" fill="#2159cf">Copy latest link</text>
+<text x="711" y="386" font-size="13" font-weight="400" fill="#5f6e79">Build ID</text>
+<text x="810" y="386" font-size="13" font-weight="400" fill="#19262e">#108</text>
+<text x="711" y="409" font-size="13" font-weight="400" fill="#5f6e79">File</text>
+<text x="810" y="409" font-size="13" font-weight="400" fill="#19262e">reader-stage.apk</text>
+<text x="711" y="432" font-size="13" font-weight="400" fill="#5f6e79">Uploaded by</text>
+<text x="810" y="432" font-size="13" font-weight="400" fill="#19262e">CI</text>
+<text x="711" y="455" font-size="13" font-weight="400" fill="#5f6e79">Commit</text>
+<text x="810" y="455" font-size="13" font-weight="400" fill="#19262e">df3645a</text>
+<path d="M89 474H1104" stroke="#dee4e7"/>
+<g transform="translate(89 491)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1z"></path></g></g>
+<text x="114" y="506" font-size="14" font-weight="400" fill="#19262e">Edit</text>
+<g transform="translate(170 491)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M15 3l6 6-2 1-4.5 4.5-.5 4L5.5 10l4-.5L14 5zM9.5 14.5 3 21"></path></g></g>
+<text x="196" y="506" font-size="14" font-weight="400" fill="#19262e">Pin</text>
+<g transform="translate(1026 491)"><g transform="scale(0.75)" stroke="#bc3035" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 6h18M5 6l1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"></path></g></g>
+<text x="1053" y="506" font-size="14" font-weight="400" fill="#bc3035">Delete</text>
+<path d="M33 530H1127" stroke="#dee4e7"/>
+<g transform="translate(54 561)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m9 6 6 6-6 6"></path></g></g>
+<text x="89" y="564" font-size="16" font-weight="600" fill="#19262e">Improve search results</text>
+<text x="89" y="586" font-size="13" font-weight="400" fill="#5f6e79">Reader</text>
+<g transform="translate(145 573)"><g transform="scale(0.625)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 3v13m0 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM18 8c0 7-12 3-12 8"></path></g></g>
+<text x="166" y="586" font-size="13" font-weight="400" fill="#5f6e79">main</text>
+<rect x="451" y="558" width="78" height="25" rx="6" fill="#f3edff" stroke="none"/>
+<rect x="461" y="568" width="6" height="6" rx="3" fill="#9662d9" stroke="none"/>
+<text x="473" y="575" font-size="13" font-weight="600" fill="#7543ae">Prelive</text>
+<text x="562" y="575" font-size="14" font-weight="400" fill="#19262e">826</text>
+<text x="681" y="575" font-size="14" font-weight="400" fill="#19262e">42.3 MB</text>
+<text x="790" y="575" font-size="13" font-weight="400" fill="#19262e">24 min ago</text>
+<rect x="905" y="553" width="115" height="36" rx="8" fill="#f0f5ff" stroke="#dce7fb"/>
+<g transform="translate(916 562)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v13m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="940" y="576" font-size="14" font-weight="600" fill="#2159cf">Download</text>
+<g transform="translate(1042 562)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM20 14h1v3M14 20v1h3M20 20h1v1h-1zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"></path></g></g>
+<g transform="translate(1086 562)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<path d="M33 612H1127" stroke="#dee4e7"/>
+<g transform="translate(54 643)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m9 6 6 6-6 6"></path></g></g>
+<text x="89" y="646" font-size="16" font-weight="600" fill="#19262e">Reader 3.2</text>
+<text x="89" y="668" font-size="13" font-weight="400" fill="#5f6e79">Reader</text>
+<g transform="translate(145 655)"><g transform="scale(0.625)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 3v13m0 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM18 8c0 7-12 3-12 8"></path></g></g>
+<text x="166" y="668" font-size="13" font-weight="400" fill="#5f6e79">release/3.2</text>
+<g transform="translate(185 631)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M15 3l6 6-2 1-4.5 4.5-.5 4L5.5 10l4-.5L14 5zM9.5 14.5 3 21"></path></g></g>
+<rect x="451" y="640" width="78" height="25" rx="6" fill="#e0f6ee" stroke="none"/>
+<rect x="461" y="650" width="6" height="6" rx="3" fill="#12a672" stroke="none"/>
+<text x="473" y="657" font-size="13" font-weight="600" fill="#0b7750">Live</text>
+<text x="562" y="657" font-size="14" font-weight="400" fill="#19262e">823</text>
+<text x="681" y="657" font-size="14" font-weight="400" fill="#19262e">40.2 MB</text>
+<text x="790" y="657" font-size="13" font-weight="400" fill="#19262e">1 hr ago</text>
+<rect x="905" y="635" width="115" height="36" rx="8" fill="#f0f5ff" stroke="#dce7fb"/>
+<g transform="translate(916 644)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v13m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="940" y="658" font-size="14" font-weight="600" fill="#2159cf">Download</text>
+<g transform="translate(1042 644)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM20 14h1v3M14 20v1h3M20 20h1v1h-1zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"></path></g></g>
+<g transform="translate(1086 644)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<path d="M33 694H1127" stroke="#dee4e7"/>
+<g transform="translate(54 725)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m9 6 6 6-6 6"></path></g></g>
+<text x="89" y="728" font-size="16" font-weight="600" fill="#19262e">Update share sheet</text>
+<text x="89" y="750" font-size="13" font-weight="400" fill="#5f6e79">Studio</text>
+<g transform="translate(145 737)"><g transform="scale(0.625)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 3v13m0 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM18 8c0 7-12 3-12 8"></path></g></g>
+<text x="166" y="750" font-size="13" font-weight="400" fill="#5f6e79">feature/share</text>
+<rect x="451" y="722" width="78" height="25" rx="6" fill="#fff3dd" stroke="none"/>
+<rect x="461" y="732" width="6" height="6" rx="3" fill="#e49715" stroke="none"/>
+<text x="473" y="739" font-size="13" font-weight="600" fill="#915200">Stage</text>
+<text x="562" y="739" font-size="14" font-weight="400" fill="#19262e"></text>
+<text x="681" y="739" font-size="14" font-weight="400" fill="#19262e">32.7 MB</text>
+<text x="790" y="739" font-size="13" font-weight="400" fill="#19262e">2 hr ago</text>
+<rect x="905" y="717" width="115" height="36" rx="8" fill="#f0f5ff" stroke="#dce7fb"/>
+<g transform="translate(916 726)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v13m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="940" y="740" font-size="14" font-weight="600" fill="#2159cf">Download</text>
+<g transform="translate(1042 726)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM20 14h1v3M14 20v1h3M20 20h1v1h-1zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"></path></g></g>
+<g transform="translate(1086 726)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<path d="M33 776H1127" stroke="#dee4e7"/>
+<g transform="translate(54 807)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m9 6 6 6-6 6"></path></g></g>
+<text x="89" y="810" font-size="16" font-weight="600" fill="#19262e">Fix sign-in on tablets</text>
+<text x="89" y="832" font-size="13" font-weight="400" fill="#5f6e79">Studio</text>
+<g transform="translate(145 819)"><g transform="scale(0.625)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 3v13m0 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5ZM18 8c0 7-12 3-12 8"></path></g></g>
+<text x="166" y="832" font-size="13" font-weight="400" fill="#5f6e79">main</text>
+<rect x="451" y="804" width="78" height="25" rx="6" fill="#f3edff" stroke="none"/>
+<rect x="461" y="814" width="6" height="6" rx="3" fill="#9662d9" stroke="none"/>
+<text x="473" y="821" font-size="13" font-weight="600" fill="#7543ae">Prelive</text>
+<text x="562" y="821" font-size="14" font-weight="400" fill="#19262e">301</text>
+<text x="681" y="821" font-size="14" font-weight="400" fill="#19262e">30.6 MB</text>
+<text x="790" y="821" font-size="13" font-weight="400" fill="#19262e">4 hr ago</text>
+<rect x="905" y="799" width="115" height="36" rx="8" fill="#f0f5ff" stroke="#dce7fb"/>
+<g transform="translate(916 808)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v13m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="940" y="822" font-size="14" font-weight="600" fill="#2159cf">Download</text>
+<g transform="translate(1042 808)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM20 14h1v3M14 20v1h3M20 20h1v1h-1zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"></path></g></g>
+<g transform="translate(1086 808)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<path d="M33 858H1127" stroke="#dee4e7"/>
+<g transform="translate(54 889)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="m9 6 6 6-6 6"></path></g></g>
+<text x="89" y="892" font-size="16" font-weight="600" fill="#19262e">fix/theme</text>
+<text x="89" y="914" font-size="13" font-weight="400" fill="#5f6e79">Reader</text>
+<rect x="451" y="886" width="78" height="25" rx="6" fill="#fff3dd" stroke="none"/>
+<rect x="461" y="896" width="6" height="6" rx="3" fill="#e49715" stroke="none"/>
+<text x="473" y="903" font-size="13" font-weight="600" fill="#915200">Stage</text>
+<text x="562" y="903" font-size="14" font-weight="400" fill="#19262e">825</text>
+<text x="681" y="903" font-size="14" font-weight="400" fill="#19262e">42.3 MB</text>
+<text x="790" y="903" font-size="13" font-weight="400" fill="#19262e">6 hr ago</text>
+<rect x="905" y="881" width="115" height="36" rx="8" fill="#f0f5ff" stroke="#dce7fb"/>
+<g transform="translate(916 890)"><g transform="scale(0.75)" stroke="#2159cf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v13m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></g></g>
+<text x="940" y="904" font-size="14" font-weight="600" fill="#2159cf">Download</text>
+<g transform="translate(1042 890)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM20 14h1v3M14 20v1h3M20 20h1v1h-1zM6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"></path></g></g>
+<g transform="translate(1086 890)"><g transform="scale(0.75)" stroke="#5f6e79" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 13a4.8 4.8 0 0 0 7 .4l3-3a4.9 4.9 0 0 0-7-7L11 5.5M14 11a4.8 4.8 0 0 0-7-.4l-3 3a4.9 4.9 0 0 0 7 7l2-2"></path></g></g>
+<text x="34" y="971" font-size="13" font-weight="400" fill="#5f6e79">Showing 6 of 6 builds</text>
+</g>
+</svg>
