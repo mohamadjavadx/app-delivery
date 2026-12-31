@@ -1,0 +1,12 @@
+# Replace example hostname and both certificate paths.
+server {
+    listen 443 ssl;
+    server_name stage.company.com;
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Merge both locations into the existing TLS server for this host.
+    location = /builds { include /etc/nginx/snippets/delivery.inc; }
+    location ^~ /builds/ { include /etc/nginx/snippets/delivery.inc; }
+}
