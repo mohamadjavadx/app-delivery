@@ -66,6 +66,21 @@ class AppTest {
         assertEquals("active", browser.session()["state"].asString)
     }
 
+    @Test fun replaceAuthenticator() = portal { browser, store ->
+        browser.claim()
+        val original = browser.enroll()
+        time += 30000
+        val code = otp(original,time/30000)
+        browser.send("account/enroll","password" to "wrong","code" to code,status=400)
+        browser.send("account/enroll","password" to PASS,"code" to code)
+        assertEquals("enroll",browser.session()["state"].asString)
+        fun activeSecret() = store.vault.decrypt(store.tx { one("SELECT secret FROM users")!!.text("secret") })
+        assertEquals(original,activeSecret())
+        val replacement = browser.enroll()
+        assertNotEquals(original,replacement)
+        assertEquals(replacement,activeSecret())
+    }
+
     @Test fun publishAndAuthorize() = portal { browser, store ->
         browser.claim()
         browser.enroll()
@@ -92,6 +107,24 @@ class AppTest {
                 }))
             }.data(status)
         val first = publish()["id"].asLong
+        val fileUrl = "/builds/$first/download"
+        for (url in listOf(fileUrl, "/api/builds/$first/qr", "/api/builds")) {
+            assertEquals(401, client.get(url).status.value)
+        }
+        val visitor = createClient { install(HttpCookies) }
+        val shared = visitor.get("/builds?build=$first")
+        assertEquals(200,shared.status.value)
+        assertFalse(shared.bodyAsText().contains("example.apk"))
+        val latest = visitor.get("/apps/$app/latest?branch=fix%2Fslow&type=stage")
+        assertEquals("fix/slow",latest.request.url.parameters["branch"])
+        visitor.send("login","username" to "tester","password" to PASS)
+        assertEquals(401,visitor.get(fileUrl).status.value)
+        time += 30_000
+        val seed = store.tx { one("SELECT secret FROM users WHERE name='tester'")!!.text("secret") }
+        visitor.send("verify","code" to otp(store.vault.decrypt(seed),time/30000))
+        assertArrayEquals(bytes,visitor.get(fileUrl).bodyAsBytes())
+        visitor.send("logout")
+        assertEquals(401,visitor.get(fileUrl).status.value)
         assertEquals(401,client.get("/builds/$first/download") { bearerAuth(token) }.status.value)
         assertArrayEquals(bytes,qa.get("/builds/$first/download").bodyAsBytes())
         assertEquals(200,qa.get("/api/builds/$first/qr").status.value)

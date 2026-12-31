@@ -121,6 +121,34 @@ fun Route.authRoutes(store: Store) {
         call.setSession(store, raw, CLAIM_SECONDS)
         call.reply()
     }
+    post("/api/account/enroll") {
+        val who = call.user(store)
+        val data = call.fields()
+        val time = store.clock()
+        tries.count("replace:" + who["id"], time, 5)
+        val prior = store.tx { one("SELECT * FROM users WHERE id=?",who["id"])!! }
+        val password = data["password"].orEmpty()
+        val passwordOk = withContext(Dispatchers.Default) {
+            password.length <= 256 && matches(password,prior.text("password"))
+        }
+        val seed = store.vault.decrypt(prior.text("secret"))
+        val step = time / 30000
+        val code = data.field("code",6,true)
+        val valid = (step-1..step+1).firstOrNull { it > prior.num("lastStep") && same(code,otp(seed,it)) }
+        if (!passwordOk || valid == null) fail(400,"Check your password and enter a fresh code.")
+        val raw = token()
+        store.tx {
+            val key = call.key(store)
+            if (current(key,time) != who || one("SELECT * FROM users WHERE id=?",who["id"]) != prior)
+                fail(409,"Account changed. Sign in again.")
+            runSql("UPDATE users SET lastStep=? WHERE id=?",valid,who["id"])
+            runSql("DELETE FROM sessions WHERE token=? OR (userId=? AND mode='replace')",key,who["id"])
+            runSql("INSERT INTO sessions(token,userId,expires,mode,secret,name) VALUES(?,?,?,'replace',?,?)",
+                hash(raw),who["id"],time + CLAIM_SECONDS*1000,store.vault.encrypt(secret()),who["name"])
+        }
+        call.setSession(store,raw,CLAIM_SECONDS)
+        call.reply()
+    }
     get("/api/enrollment.svg") {
         val p = store.tx { pending(call.key(store), store.clock()) } ?: fail(401, "Sign in again.")
         if (p["secret"] == null) fail(403, "Already enrolled.")
@@ -141,11 +169,12 @@ fun Route.authRoutes(store: Store) {
             val u = one("SELECT * FROM users WHERE id=? AND active=1", p["userId"])
             if (firstLogin && !first()) fail(409, "Setup is closed.")
             if (!firstLogin && u == null) fail(401, "Sign in again.")
-            if (p["secret"] != null && u?.get("secret") != null) fail(409, "Already enrolled.")
+            val replacing = p["mode"] == "replace"
+            if (!replacing && p["secret"] != null && u?.get("secret") != null) fail(409, "Already enrolled.")
             val encrypted = (p["secret"] ?: u?.get("secret")) as? String ?: fail(401, "Sign in again.")
             val secret = store.vault.decrypt(encrypted)
             val step = time / 30000
-            val valid = (step-1..step+1).firstOrNull { it > (u?.num("lastStep") ?: -1L) && same(code, otp(secret, it)) }
+            val valid = (step-1..step+1).firstOrNull { (replacing || it > (u?.num("lastStep") ?: -1L)) && same(code, otp(secret, it)) }
                 ?: fail(400, "Invalid or already used code. Try the next code.")
             val id = if (firstLogin) {
                 runSql("INSERT INTO users(name,password,role,secret,lastStep) VALUES(?,?,'Developer',?,?)",
@@ -156,6 +185,7 @@ fun Route.authRoutes(store: Store) {
                 runSql("UPDATE users SET secret=?,lastStep=? WHERE id=?", encrypted, valid, p["userId"])
                 p.num("userId")
             }
+            if (replacing) runSql("DELETE FROM sessions WHERE userId=?",id)
             runSql("DELETE FROM sessions WHERE token=? OR (userId=? AND mode!='active')", key, id)
             runSql("INSERT INTO sessions(token,userId,expires,mode) VALUES(?,?,?,'active')",
                 hash(raw), id, time + SESSION_SECONDS * 1000L)
