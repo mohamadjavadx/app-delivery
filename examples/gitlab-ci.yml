@@ -1,0 +1,13 @@
+# Add to a pipeline with a deliver stage and one known output.
+# Set DISTRIBUTION_URL, APPLICATION_ID and a masked, protected DISTRIBUTION_TOKEN.
+publish-stage:
+  stage: deliver
+  needs:
+    - job: build-stage
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+  script:
+    - bash examples/upload.sh stage app/build/outputs/apk/stage/app-stage.apk

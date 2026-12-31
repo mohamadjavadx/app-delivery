@@ -88,6 +88,7 @@ fun Application.delivery(store: Store) {
         get("/health") { call.respondText("OK") }
         authRoutes(store)
         adminRoutes(store)
+        buildRoutes(store)
         for (asset in listOf("app.css", "app.js", "transfer.js")) {
             get("/$asset") {
                 val text = Store::class.java.getResourceAsStream("/web/$asset")?.bufferedReader()?.use { it.readText() }

@@ -1,5 +1,6 @@
 package delivery
 
+import io.ktor.client.request.forms.*
 import com.google.gson.JsonParser
 import io.ktor.client.*
 import io.ktor.client.plugins.cookies.*
@@ -63,5 +64,53 @@ class AppTest {
         time += 30000
         browser.send("verify", "code" to otp(secret,time/30000))
         assertEquals("active", browser.session()["state"].asString)
+    }
+
+    @Test fun publishAndAuthorize() = portal { browser, store ->
+        browser.claim()
+        browser.enroll()
+        val app = browser.send("apps","name" to "Reader")["id"].asLong
+        val token = browser.send("token","action" to "rotate")["token"].asString
+        browser.send("users","username" to "tester","password" to PASS,"role" to "QA")
+        val qa = createClient { install(HttpCookies) }
+        qa.send("login","username" to "tester","password" to PASS)
+        qa.enroll()
+        qa.send("apps","name" to "Test",status=403)
+        qa.send("settings",status=403)
+        val bytes = ByteArray(90000) { (it%255).toByte() }
+        suspend fun publish(status: Int = 201, branch: String = "main", file: ByteArray = bytes) =
+            client.post("/api/builds") {
+                bearerAuth(token)
+                setBody(MultiPartFormDataContent(formData {
+                    append("application",app.toString())
+                    append("branch",branch)
+                    append("file",file, Headers.build {
+                        append(HttpHeaders.ContentDisposition,"filename=example.apk")
+                        append(HttpHeaders.ContentType,"application/octet-stream")
+                    })
+                    append("buildType","stage")
+                }))
+            }.data(status)
+        val first = publish()["id"].asLong
+        assertEquals(401,client.get("/builds/$first/download") { bearerAuth(token) }.status.value)
+        assertArrayEquals(bytes,qa.get("/builds/$first/download").bodyAsBytes())
+        assertEquals(200,qa.get("/api/builds/$first/qr").status.value)
+        assertFalse(qa.get("/api/builds").data()["builds"].asJsonArray[0].asJsonObject.has("version"))
+        browser.send("builds/$first","pin" to true)
+        val second = publish()["id"].asLong
+        browser.send("builds/$second","pin" to true)
+        repeat(4) { publish() }
+        publish(branch="fix/slow")
+        assertEquals(6,qa.get("/api/builds").data()["builds"].asJsonArray.size())
+        assertEquals(6L, Files.list(store.files).use { it.count() })
+        assertEquals(404,qa.get("/builds/3/download").status.value)
+        browser.send("settings","retention" to 2,"chunk" to 1,"apk" to 1,"zip" to 2)
+        publish(file = ByteArray(1_000_000))
+        publish(413,file = ByteArray(1_000_001))
+        assertEquals(5,qa.get("/api/builds").data()["builds"].asJsonArray.size())
+        browser.send("token","action" to "revoke")
+        publish(401)
+        browser.send("users/2","action" to "disable")
+        assertEquals(401,qa.get("/api/builds").status.value)
     }
 }
