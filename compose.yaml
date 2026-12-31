@@ -1,12 +1,26 @@
 services:
   delivery:
-    build: .
+    image: "${APP_IMAGE:-ghcr.io/mohamadjavadx/app-delivery}:${APP_VERSION:?Set APP_VERSION to a released version or internal image tag}"
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
     environment:
-      PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}"
+      PUBLIC_URL: "${PUBLIC_URL:?Set PUBLIC_URL to the external HTTPS address}"
+      FILE_CEILING_MB: "${FILE_CEILING_MB:-499}"
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--Xms64m -Xmx512m}"
     volumes:
-      - delivery-data:/data
-    restart: unless-stopped
+      - "${DATA_PATH:-delivery-data}:/data"
+    logging:
+      driver: json-file
+      options:
+        max-size: "${LOG_MAX_SIZE:-10m}"
+        max-file: "${LOG_MAX_FILES:-3}"
+    healthcheck:
+      test: ["CMD", "/app/probe.sh"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    restart: "on-failure:5"
+    stop_grace_period: 45s
 volumes:
   delivery-data:

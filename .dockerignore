@@ -6,3 +6,14 @@
 !build.gradle.kts
 !src/
 !src/**
+!docker/
+!docker/probe.sh
+**/*.apk
+**/*.zip
+**/*.jks
+**/*.keystore
+**/*.pem
+**/.env*
+**/*.db*
+**/totp.key
+**/data/
