@@ -84,11 +84,13 @@ fun Application.delivery(store: Store) {
         }
     }
     monitor.subscribe(ApplicationStopped) { store.close() }
+    val sessions = uploads(store)
     routing {
         get("/health") { call.respondText("OK") }
         authRoutes(store)
         adminRoutes(store)
         buildRoutes(store)
+        uploadRoutes(store,sessions)
         for (asset in listOf("app.css", "app.js", "transfer.js")) {
             get("/$asset") {
                 val text = Store::class.java.getResourceAsStream("/web/$asset")?.bufferedReader()?.use { it.readText() }

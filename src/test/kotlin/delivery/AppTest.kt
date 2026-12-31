@@ -113,4 +113,52 @@ class AppTest {
         browser.send("users/2","action" to "disable")
         assertEquals(401,qa.get("/api/builds").status.value)
     }
+
+    @Test fun resumeAndExpire() = portal { browser, store ->
+        browser.claim()
+        browser.enroll()
+        val app = browser.send("apps","name" to "Maps")["id"].asLong
+        suspend fun set(apk: Int, chunk: Int) {
+            browser.send("settings","apk" to apk, "zip" to 2,"chunk" to chunk,"retention" to 3)
+        }
+        set(3,1)
+        val chunk = ByteArray(1048576) { (it%251).toByte() }
+        suspend fun start(size: Int, status: Int = 201) = browser.send("uploads","application" to app,
+            "filename" to "map.apk","fileSize" to size,"branch" to "main","buildType" to "stage",
+            "fingerprint" to "0".repeat(64),status=status)
+        val session = start(chunk.size+1)
+        val id = session["id"].asString
+        val url = "/api/uploads/$id"
+        suspend fun write(offset: Int, bytes: ByteArray, expected: Int = 200) = browser.patch(url) {
+            header("Upload-Offset", offset)
+            header("X-Delivery","1")
+            setBody(bytes)
+        }.data(expected)
+        write(0,byteArrayOf(1),400)
+        assertEquals(0, browser.get(url).data()["offset"].asInt)
+        write(0,chunk)
+        write(0,chunk,409)
+        set(1,2)
+        start(1_000_001,413)
+        val later = start(1_000_000)
+        assertEquals(2097152,later["chunkSize"].asInt)
+        val saved = browser.get(url).data()
+        assertEquals(1048576,saved["chunkSize"].asInt)
+        assertEquals(3000000,saved["maxBytes"].asInt)
+        val path = store.temp.resolve(id)
+        Files.write(path,byteArrayOf(76),java.nio.file.StandardOpenOption.APPEND)
+        Files.move(path,store.files.resolve(id))
+        Uploads(store).startup()
+        assertEquals(1048576L,Files.size(path))
+        time += EXPIRY-1
+        val build = write(chunk.size, byteArrayOf(55))["buildId"].asInt
+        assertEquals(build,write(chunk.size, byteArrayOf(55))["buildId"].asInt)
+        assertArrayEquals(chunk+55.toByte(),browser.get("/builds/$build/download").bodyAsBytes())
+        assertEquals(1,browser.get("/api/builds").data()["builds"].asJsonArray.size())
+        val pending = "/api/uploads/" + later["id"].asString
+        assertEquals(200,browser.get(pending).status.value)
+        time++
+        assertEquals(410,browser.get(pending).status.value)
+        assertEquals(200,browser.get(url).status.value)
+    }
 }
