@@ -43,6 +43,8 @@ class Store(val root: Path, val origin: String, val clock: () -> Long = ::now) :
     private val dbDir = Files.createDirectories(root.resolve("database"))
     private val db = DriverManager.getConnection("jdbc:sqlite:${dbDir.resolve("delivery.db")}")
     val secure = origin.startsWith("https://")
+    val ceiling = (System.getenv("FILE_CEILING_MB") ?: "499").toInt().also { require(it in 450..100000) }
+    val maxChunk = (ceiling * 1_000_000L / 1048576L).toInt()
     val vault = Vault(dbDir.resolve("totp.key"))
 
     init {
