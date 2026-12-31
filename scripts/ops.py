@@ -122,7 +122,8 @@ class Deployment:
             mount += ",volume-nocopy"
         if not write:
             mount += ",readonly"
-        return ["docker","run","--rm","-i","--network","none","--user","10001:10001",
+        # Read-only helpers must not consume confirmation from the operator's stdin.
+        return ["docker","run","--rm",*(["-i"] if write else []),"--network","none","--user","10001:10001",
                 "--mount",mount,"--entrypoint","/bin/bash",self.helper,"-euc","cd /data\n"+script]
 
     def inspect(self):
@@ -296,7 +297,7 @@ def restore(dep,path):
     require(path.is_file() and not path.is_symlink(),"Supply the path to a trusted .tar.gz backup.")
     sidecar = Path(str(path)+".sha256")
     require(sidecar.is_file(),"Missing .sha256 file. Transfer the archive and checksum together.")
-    with path.open("rb") as src:
+    with path.open("rb",buffering=0) as src:
         require(digest(src) == sidecar.read_text()[:64],"Backup checksum mismatch. No changes made.")
         size = verify(src)
         print("PASS Archive checksum, SQL integrity and published file sizes")

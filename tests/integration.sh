@@ -44,7 +44,14 @@ for style in subdomain subpath; do
   archive=$(ls -t backups/*.tar.gz | head -1)
   docker compose up -d --force-recreate --wait --wait-timeout 120
   [[ $(curl -fsS "https://localhost$prefix/api/session") == *login* ]]
-  if printf 'NO\n' | ./scripts/restore.sh "$archive"; then exit 1; fi
+  if printf 'NO\n' | ./scripts/restore.sh "$archive" >refused.log 2>&1; then exit 1; fi
+  grep -q 'Restore cancelled' refused.log
+  cp "$archive" broken.tar.gz
+  cp "$archive.sha256" broken.tar.gz.sha256
+  printf x >>broken.tar.gz
+  if ./scripts/restore.sh broken.tar.gz >refused.log 2>&1; then exit 1; fi
+  grep -q 'checksum mismatch' refused.log
+  test -n "$(docker compose ps --status running -q)"
   docker compose stop
   ./scripts/backup.sh
   test -z "$(docker compose ps --status running -q)"
