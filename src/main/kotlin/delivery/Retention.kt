@@ -28,6 +28,6 @@ fun Store.drain() {
         try {
             Files.deleteIfExists(files.resolve(name))
             tx { runSql("DELETE FROM garbage WHERE storage=?", name) }
-        } catch (_: IOException) { /* Retry at the next sweep. */ }
+        } catch (e: IOException) { ops.warn("File cleanup failed, will retry ({})",e.javaClass.simpleName) }
     }
 }

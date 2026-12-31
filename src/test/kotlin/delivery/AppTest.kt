@@ -286,4 +286,26 @@ class AppTest {
             }
         } finally { dir.toFile().deleteRecursively() }
     }
+
+    @Test fun protectStorageAndPersist() {
+        val dir = Files.createTempDirectory("mount")
+        val url = "https://builds.company.com"
+        try {
+            assertThrows(ConfigurationError::class.java) { Store(dir,url,allowNew=false) }
+            assertThrows(ConfigurationError::class.java) { fileCeiling("0") }
+            Store(dir,url,requireNew=true,ceiling=50).use {
+                assertTrue(it.ready())
+                assertEquals(50L,it.tx { settings().num("zip") })
+                it.tx { runSql("INSERT INTO apps(name) VALUES('Example')") }
+            }
+            assertThrows(ConfigurationError::class.java) { Store(dir,url,requireNew=true) }
+            Store(dir,url,allowNew=false).use {
+                assertEquals("Example",it.tx { one("SELECT name FROM apps")!!.text("name") })
+                Files.delete(dir.resolve("database/totp.key"))
+                assertFalse(it.ready())
+            }
+            assertThrows(ConfigurationError::class.java) { Store(dir,url,allowNew=false) }
+            assertFalse(Files.exists(dir.resolve("database/totp.key")))
+        } finally { dir.toFile().deleteRecursively() }
+    }
 }

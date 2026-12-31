@@ -41,15 +41,27 @@ fun Fields.field(key: String, max: Int = 160, required: Boolean = false): String
 
 fun ApplicationCall.id() = parameters["id"]?.toLongOrNull() ?: fail(400, "Invalid ID.")
 fun main(args: Array<String>) {
-    val store = Store(Path.of(System.getenv("DATA_DIR") ?: "data"),
-        (System.getenv("PUBLIC_URL") ?: "http://localhost:8080"))
+    val store = try {
+        val url = System.getenv("PUBLIC_URL") ?: "http://localhost:8080"
+        val init = args.contentEquals(arrayOf("init"))
+        val directory = System.getenv("DATA_DIR")
+        Store(Path.of(directory ?: "data"), url, allowNew = init || (directory == null && args.isEmpty()), requireNew = init)
+    } catch (e: Exception) {
+        val message = when (e) {
+            is ConfigurationError -> e.message
+            is IllegalArgumentException -> "Check PUBLIC_URL. Use an HTTPS origin and optional literal path without credentials, query or fragment."
+            else -> "Check SQLite integrity, disk capacity and storage ownership (UID 10001)."
+        }
+        ops.error("Startup failed ({}). {}",e.javaClass.simpleName,message)
+        kotlin.system.exitProcess(1)
+    }
     if (args.isNotEmpty()) {
-        store.use { recover(it, args) }
+        store.use { if (args.contentEquals(arrayOf("init"))) ops.info("Storage initialized") else recover(it,args) }
         return
     }
+    ops.info("Serving on container port 8080. Upload ceiling {} MB",store.ceiling)
     embeddedServer(Netty, port = 8080) { delivery(store) }.start(wait = true)
 }
-
 
 fun Application.delivery(store: Store) {
     val template = Configuration(Configuration.VERSION_2_3_34).apply {
@@ -59,13 +71,18 @@ fun Application.delivery(store: Store) {
     }
     install(IgnoreTrailingSlash)
     install(StatusPages) {
-        exception<Problem> { call, e -> call.reply(mapOf("error" to e.message), e.status) }
+        exception<Problem> { call, e ->
+            if (call.request.httpMethod != HttpMethod.Get && (call.request.path().endsWith("/api/builds") ||
+                call.request.path().contains("/api/uploads"))) ops.warn("Upload request rejected (HTTP {})",e.status)
+            call.reply(mapOf("error" to e.message), e.status)
+        }
         exception<Throwable> { call, e ->
             if (e is CancellationException) throw e
             if (e is SQLException && e.errorCode == 19) {
                 call.reply(mapOf("error" to "Name or record already exists."), 409)
             } else {
-                call.application.log.error("Request failed: {}", e.javaClass.simpleName)
+                ops.error("Unexpected request failure ({}) at {}", e.javaClass.simpleName,
+                    e.stackTrace.firstOrNull { it.className.startsWith("delivery.") } ?: "framework")
                 call.reply(mapOf("error" to "Request failed. Please try again."), 500)
             }
         }
@@ -87,7 +104,11 @@ fun Application.delivery(store: Store) {
     monitor.subscribe(ApplicationStopped) { store.close() }
     val sessions = uploads(store)
     fun Route.portal() {
-        get("/health") { call.respondText("OK") }
+        get("/health/live") { call.respondText("OK") }
+        for (path in listOf("/health","/health/ready")) get(path) {
+            if (withContext(Dispatchers.IO) { store.ready() }) call.respondText("OK")
+            else call.respondText("Unavailable",status=HttpStatusCode.ServiceUnavailable)
+        }
         authRoutes(store)
         adminRoutes(store)
         buildRoutes(store)

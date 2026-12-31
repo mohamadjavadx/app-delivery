@@ -145,8 +145,16 @@ fun Application.uploads(store: Store): Uploads {
     val uploads = Uploads(store)
     uploads.startup()
     launch(Dispatchers.IO) {
+        var lowSpace = false
         while (isActive) {
-            try { uploads.sweep() }
+            try {
+                val available = store.root.toFile().usableSpace
+                val low = available < maxOf(1_000_000_000L,store.ceiling * 2_000_000L)
+                if (low && !lowSpace) ops.warn("Low storage: {} MB free. Expand the data volume.",available/1_000_000)
+                if (!low && lowSpace) ops.info("Storage recovered")
+                lowSpace = low
+                uploads.sweep()
+            }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { log.warn("Storage cleanup will retry: {}", e.javaClass.simpleName) }
             delay(60_000)

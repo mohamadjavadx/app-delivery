@@ -37,10 +37,10 @@ fun matches(password: String, stored: String): Boolean {
     return same(derive(password, decode(salt)), expected)
 }
 
-class Vault(path: Path) {
+class Vault(path: Path, fresh: Boolean) {
     private val key: SecretKeySpec
     init {
-        if (Files.notExists(path)) {
+        if (fresh) {
             val tmp = Files.createTempFile(path.parent, "key", null)
             if (Files.getFileStore(tmp).supportsFileAttributeView("posix"))
                 Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"))

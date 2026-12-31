@@ -36,17 +36,19 @@ fun Connection.one(sql: String, vararg args: Any?) = query(sql, *args).firstOrNu
 fun Connection.settings() = one("SELECT retention,apk,zip,chunk,lastUsed,tokenHash IS NOT NULL AS tokenActive FROM settings")!!
 
 /** One connection per process. Never perform network transfers inside a transaction. */
-class Store(val root: Path, publicUrl: String, val clock: () -> Long = ::now) : AutoCloseable {
+class Store(val root: Path, publicUrl: String,
+            allowNew: Boolean = true, requireNew: Boolean = false,
+            val ceiling: Int = fileCeiling(), val clock: () -> Long = ::now) : AutoCloseable {
     val site = Site(publicUrl)
     val origin = site.origin
-    val temp = Files.createDirectories(root.resolve("temp"))
-    val files = Files.createDirectories(root.resolve("files"))
-    private val dbDir = Files.createDirectories(root.resolve("database"))
+    private val fresh = prepareData(root,allowNew,requireNew)
+    val temp = root.resolve("temp")
+    val files = root.resolve("files")
+    private val dbDir = root.resolve("database")
     private val db = DriverManager.getConnection("jdbc:sqlite:${dbDir.resolve("delivery.db")}")
     val secure = site.secure
-    val ceiling = (System.getenv("FILE_CEILING_MB") ?: "499").toInt().also { require(it in 450..100000) }
     val maxChunk = (ceiling * 1_000_000L / 1048576L).toInt()
-    val vault = Vault(dbDir.resolve("totp.key"))
+    val vault = Vault(dbDir.resolve("totp.key"), fresh)
 
     init {
         db.createStatement().use {
@@ -55,10 +57,22 @@ class Store(val root: Path, publicUrl: String, val clock: () -> Long = ::now) : 
             it.execute("PRAGMA busy_timeout=5000")
         }
         val version = db.one("PRAGMA user_version")!!.num("user_version")
-        require(version in 0..1) { "Unknown database version" }
+        if (version !in 0L..1L || (!fresh && version == 0L))
+            throw ConfigurationError("Unsupported database schema. Use a compatible image or restore the matching backup.")
+        ops.info("SQLite schema version {}",version)
         if (version == 0L) tx {
             val sql = javaClass.getResourceAsStream("/schema.sql")!!.bufferedReader().use { it.readText() }
             createStatement().use { stmt -> sql.split(';').filter(String::isNotBlank).forEach { stmt.execute(it) } }
+            runSql("UPDATE settings SET apk=min(apk,?),zip=min(zip,?),chunk=min(chunk,?)",ceiling,ceiling,maxChunk)
+            ops.info("Created schema version 1")
+        }
+        val limits = db.settings()
+        if (limits.num("apk") > ceiling || limits.num("zip") > ceiling || limits.num("chunk") > maxChunk)
+            throw ConfigurationError("Stored limits exceed FILE_CEILING_MB. Restore the prior ceiling, lower limits and chunk size in Settings, then retry.")
+        try {
+            db.query("SELECT secret FROM users WHERE secret IS NOT NULL").forEach { vault.decrypt(it.text("secret")) }
+        } catch (_: Exception) {
+            throw ConfigurationError("Cannot decrypt authenticator data. Restore the matching TOTP key and database.")
         }
     }
 
