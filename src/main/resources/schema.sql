@@ -1,0 +1,37 @@
+CREATE TABLE settings (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  initialized INTEGER NOT NULL DEFAULT 0,
+  retention INTEGER NOT NULL DEFAULT 3,
+  apk INTEGER NOT NULL DEFAULT 100,
+  zip INTEGER NOT NULL DEFAULT 450,
+  chunk INTEGER NOT NULL DEFAULT 5,
+  tokenHash TEXT, lastUsed INTEGER
+);
+INSERT INTO settings (id) VALUES(1);
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, password TEXT NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('Developer','QA')), active INTEGER NOT NULL DEFAULT 1,
+  secret TEXT, lastStep INTEGER NOT NULL DEFAULT -1
+);
+CREATE TABLE sessions (
+  token TEXT PRIMARY KEY, userId INTEGER REFERENCES users(id), expires INTEGER NOT NULL,
+  mode TEXT NOT NULL, secret TEXT, name TEXT, password TEXT
+);
+CREATE UNIQUE INDEX one_setup ON sessions(mode) WHERE mode='bootstrap';
+CREATE TABLE apps (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE);
+CREATE TABLE builds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, appId INTEGER NOT NULL REFERENCES apps(id),
+  branch TEXT NOT NULL, type TEXT NOT NULL, version INTEGER, title TEXT NOT NULL,
+  note TEXT NOT NULL, jira TEXT NOT NULL, revision TEXT NOT NULL, created INTEGER NOT NULL,
+  uploader TEXT NOT NULL, filename TEXT NOT NULL, bytes INTEGER NOT NULL,
+  storage TEXT NOT NULL UNIQUE, pin INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX retention_group ON builds(appId,branch,type,pin,id);
+CREATE TABLE uploads (
+  id TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), metadata TEXT NOT NULL,
+  filename TEXT NOT NULL, bytes INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+  chunk INTEGER NOT NULL, maxBytes INTEGER NOT NULL, confirmed INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL, buildId INTEGER
+);
+CREATE TABLE garbage (storage TEXT PRIMARY KEY);
+PRAGMA user_version=1;
