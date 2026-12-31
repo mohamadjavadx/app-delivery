@@ -91,7 +91,7 @@ fun Application.delivery(store: Store) {
         adminRoutes(store)
         buildRoutes(store)
         uploadRoutes(store,sessions)
-        for (asset in listOf("app.css", "app.js", "transfer.js")) {
+        for (asset in listOf("app.css", "app.js", "manage.js", "transfer.js")) {
             get("/$asset") {
                 val text = Store::class.java.getResourceAsStream("/web/$asset")?.bufferedReader()?.use { it.readText() }
                     ?: fail(404, "Missing asset.")

@@ -194,4 +194,48 @@ class AppTest {
         assertEquals(410,browser.get(pending).status.value)
         assertEquals(200,browser.get(url).status.value)
     }
+
+    @Test fun webPagesLoad() = portal { _, _ ->
+        for (page in listOf("/", "/builds", "/settings", "/upload", "/login", "/account", "/builds/1/edit")) {
+            val response = client.get(page)
+            assertEquals(200, response.status.value)
+            assertTrue(response.bodyAsText().contains("data-origin=\"http://localhost:8080\""))
+        }
+        for (asset in listOf("app.css", "app.js", "manage.js", "transfer.js")) {
+            val response = client.get("/$asset")
+            assertEquals(200, response.status.value)
+            assertTrue(response.bodyAsText().isNotBlank())
+        }
+        assertEquals(403, client.post("/api/login") {
+            header("Origin","https://other.example")
+            header("X-Delivery","1")
+        }.status.value)
+    }
+
+    @Test fun ownerOnlyAndCancel() = portal { owner, store ->
+        owner.claim()
+        owner.enroll()
+        owner.send("users","username" to "other","password" to PASS,"role" to "Developer")
+        val other = createClient { install(HttpCookies) }
+        other.send("login","username" to "other","password" to PASS)
+        other.enroll()
+        val app = owner.send("apps","name" to "Reader")["id"].asLong
+        val session = owner.send("uploads","application" to app, "filename" to "demo.apk",
+            "branch" to "feature/demo", "buildType" to "Stage", "fileSize" to 32,
+            "fingerprint" to "c".repeat(64), status=201)
+        val id = session["id"].asString
+        val url = "/api/uploads/$id"
+        assertEquals(404,other.get(url).status.value)
+        assertEquals(404,other.delete(url) { header("X-Delivery","1") }.status.value)
+        assertEquals(404,other.patch(url) {
+            header("X-Delivery","1")
+            header("Upload-Offset",0)
+            setBody(ByteArray(32))
+        }.status.value)
+        assertEquals(0L,owner.get(url).data()["offset"].asLong)
+        assertEquals(200,owner.delete(url) { header("X-Delivery","1") }.status.value)
+        assertEquals(404,owner.get(url).status.value)
+        assertFalse(Files.exists(store.temp.resolve(id)))
+        assertEquals(0,owner.get("/api/builds").data()["builds"].asJsonArray.size())
+    }
 }
