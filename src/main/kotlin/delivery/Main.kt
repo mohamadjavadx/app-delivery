@@ -1,12 +1,106 @@
 package delivery
 
+import com.google.gson.Gson
+import com.google.gson.JsonParser
+import freemarker.template.Configuration
+import freemarker.template.TemplateExceptionHandler
+import io.ktor.http.*
+import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
+import io.ktor.server.plugins.statuspages.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.coroutines.*
+import kotlinx.io.readByteArray
+import io.ktor.utils.io.readRemaining
+import java.nio.file.Path
+import java.sql.SQLException
 
-fun main() {
-    embeddedServer(Netty, port = 8080) {
-        routing { get("/health") { call.respondText("OK") } }
-    }.start(wait = true)
+val json = Gson()
+suspend fun ApplicationCall.reply(value: Any = mapOf("ok" to true), code: Int = 200) =
+    respondText(json.toJson(value), ContentType.Application.Json, HttpStatusCode.fromValue(code))
+
+typealias Fields = Map<String, String>
+suspend fun ApplicationCall.fields(): Fields {
+    val bytes = receiveChannel().readRemaining(65537).readByteArray()
+    if (bytes.size > 65536) fail(413, "Request too large.")
+    return try {
+        JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject.entrySet().associate {
+            it.key to if (it.value.isJsonNull) "" else it.value.asString
+        }
+    } catch (_: RuntimeException) { fail(400, "Expected a JSON object with simple values.") }
+}
+
+fun Fields.field(key: String, max: Int = 160, required: Boolean = false): String {
+    val v = get(key).orEmpty().trim()
+    checkInput(v.length <= max && (!required || v.isNotEmpty()) && '\u0000' !in v, "Invalid $key.")
+    return v
+}
+
+fun ApplicationCall.id() = parameters["id"]?.toLongOrNull() ?: fail(400, "Invalid ID.")
+fun main(args: Array<String>) {
+    val store = Store(Path.of(System.getenv("DATA_DIR") ?: "data"),
+        (System.getenv("PUBLIC_URL") ?: "http://localhost:8080").trimEnd('/'))
+    if (args.isNotEmpty()) {
+        store.use { recover(it, args) }
+        return
+    }
+    embeddedServer(Netty, port = 8080) { delivery(store) }.start(wait = true)
+}
+
+
+fun Application.delivery(store: Store) {
+    val template = Configuration(Configuration.VERSION_2_3_34).apply {
+        setClassForTemplateLoading(Store::class.java, "/templates/")
+        defaultEncoding = "UTF-8"
+        templateExceptionHandler = TemplateExceptionHandler.RETHROW_HANDLER
+    }
+    install(StatusPages) {
+        exception<Problem> { call, e -> call.reply(mapOf("error" to e.message), e.status) }
+        exception<Throwable> { call, e ->
+            if (e is CancellationException) throw e
+            if (e is SQLException && e.errorCode == 19) {
+                call.reply(mapOf("error" to "Name or record already exists."), 409)
+            } else {
+                call.application.log.error("Request failed: {}", e.javaClass.simpleName)
+                call.reply(mapOf("error" to "Request failed. Please try again."), 500)
+            }
+        }
+    }
+    intercept(ApplicationCallPipeline.Plugins) {
+        call.response.header("Cache-Control", "no-store")
+        call.response.header("X-Content-Type-Options", "nosniff")
+        call.response.header("Referrer-Policy", "no-referrer")
+        call.response.header("Content-Security-Policy",
+            "default-src 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'")
+        val req = call.request
+        if (req.httpMethod != HttpMethod.Get && req.httpMethod != HttpMethod.Head &&
+            !(req.httpMethod == HttpMethod.Post && req.path() == "/api/builds")) {
+            val origin = req.header("Origin")
+            if (req.header("X-Delivery") != "1" || (origin != null && origin != store.origin))
+                fail(403, "Use the configured application origin.")
+        }
+    }
+    monitor.subscribe(ApplicationStopped) { store.close() }
+    routing {
+        get("/health") { call.respondText("OK") }
+        authRoutes(store)
+        for (asset in listOf("app.css", "app.js", "transfer.js")) {
+            get("/$asset") {
+                val text = Store::class.java.getResourceAsStream("/web/$asset")?.bufferedReader()?.use { it.readText() }
+                    ?: fail(404, "Missing asset.")
+                call.respondText(text, if (asset.endsWith(".css")) ContentType.Text.CSS else ContentType.parse("text/javascript"))
+            }
+        }
+        for (route in listOf("/", "/login", "/verify", "/setup-totp", "/builds", "/upload", "/builds/{id}/edit",
+            "/applications", "/users", "/settings", "/account")) {
+            get(route) {
+                val output = java.io.StringWriter()
+                template.getTemplate("app.ftlh").process(mapOf("origin" to store.origin), output)
+                call.respondText(output.toString(), ContentType.Text.Html)
+            }
+        }
+    }
 }
