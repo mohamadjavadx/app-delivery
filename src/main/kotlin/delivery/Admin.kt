@@ -94,13 +94,18 @@ fun Route.adminRoutes(store: Store) {
     post("/api/settings") {
         call.user(store, true)
         val data = call.fields()
-        val apk = data.limit("apk", store.ceiling)
-        val zip = data.limit("zip", store.ceiling)
-        val chunk = data.limit("chunk", store.maxChunk)
-        val count = data.limit("retention", 10000)
+        checkInput(data.isNotEmpty() && data.keys.all { it in setOf("retention", "apk", "zip", "chunk") },
+            "Unknown or missing setting.")
         store.tx {
-            runSql("UPDATE settings SET retention=?, apk=?,zip=?,chunk=?", count, apk, zip, chunk)
-            prune()
+            if ("apk" in data || "zip" in data) {
+                runSql("UPDATE settings SET apk=?,zip=?", data.limit("apk",store.ceiling), data.limit("zip",store.ceiling))
+            }
+            if ("chunk" in data)
+                runSql("UPDATE settings SET chunk=?", data.limit("chunk",store.maxChunk))
+            if ("retention" in data) {
+                runSql("UPDATE settings SET retention=?",data.limit("retention",10000))
+                prune()
+            }
         }
         store.drain()
         call.reply()

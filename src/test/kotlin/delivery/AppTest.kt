@@ -154,6 +154,15 @@ class AppTest {
         suspend fun set(apk: Int, chunk: Int) {
             browser.send("settings","apk" to apk, "zip" to 2,"chunk" to chunk,"retention" to 3)
         }
+        browser.send("settings","retention" to 6)
+        browser.send("settings","chunk" to 2)
+        browser.send("settings","apk" to 1,"zip" to 5)
+        browser.send("settings","apk" to 7,"zip" to 0,status=400)
+        val limits = store.tx { settings() }
+        assertEquals(6L,limits.num("retention"))
+        assertEquals(2L,limits.num("chunk"))
+        assertEquals(1L,limits.num("apk"))
+        assertEquals(5L,limits.num("zip"))
         set(3,1)
         val chunk = ByteArray(1048576) { (it%251).toByte() }
         suspend fun start(size: Int, status: Int = 201) = browser.send("uploads","application" to app,

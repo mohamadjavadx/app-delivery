@@ -259,13 +259,7 @@ async function manageAction(cmd, id) {
             )
           )
             return;
-          return saveThenRefresh("settings", {
-            apk: s.apk,
-            zip: s.zip,
-            chunk: s.chunk,
-            retention: s.retention,
-            ...data,
-          });
+          return saveThenRefresh("settings", data);
         },
       );
       break;
