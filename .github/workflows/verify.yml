@@ -3,12 +3,25 @@ on:
   push:
     branches: [main, ops-deployment]
   pull_request:
+  workflow_dispatch:
   workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
@@ -18,26 +31,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Check scripts and build the operator archive
+      - name: Check scripts and select the bundle version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          for file in scripts/*.sh tests/*.sh examples/*.sh docker/*.sh; do bash -n "$file"; done
+          for file in *.sh scripts/*.sh tests/*.sh examples/*.sh docker/*.sh; do bash -n "$file"; done
           for file in src/main/resources/web/*.js; do node --check "$file"; done
           python3 -m py_compile scripts/ops.py tests/portal.py
-          ./scripts/package.sh 0.0.1
-          grep -qx 'APP_VERSION=0.0.1' <(tar -xOzf dist/*tar.gz app-delivery/.env.example)
-          rm dist/*
-          ./scripts/package.sh
-          (cd dist && sha256sum -c *.sha256)
-          mkdir "$RUNNER_TEMP/operator"
-          tar -xzf dist/*tar.gz -C "$RUNNER_TEMP/operator"
-          test -x "$RUNNER_TEMP/operator/app-delivery/scripts/check.sh"
-          test ! -e "$RUNNER_TEMP/operator/app-delivery/.env"
+          echo "VERSION=${RELEASE_VERSION:-sha-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon test
-      - run: docker build --tag app-delivery:ci .
-      - name: Exercise isolated Compose and Nginx deployments
-        run: ./tests/integration.sh
+      - name: Build and save native Linux image
+        run: |
+          docker build --provenance=false --tag "app-delivery:$VERSION" .
+          ./scripts/package.sh "$VERSION"
+          test -s "dist/app-delivery-$VERSION-linux-${{ matrix.arch }}.tar.gz"
+      - name: Exercise the extracted bundle with Docker Compose and Nginx
+        run: ./tests/integration.sh "$VERSION"
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
-          name: app-delivery-deployment
+          name: app-delivery-linux-${{ matrix.arch }}
           path: dist/
+          compression-level: 0
+          retention-days: 14
           if-no-files-found: error
