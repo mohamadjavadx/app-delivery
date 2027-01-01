@@ -6,8 +6,6 @@
 !build.gradle.kts
 !src/
 !src/**
-!docker/
-!docker/probe.sh
 **/*.apk
 **/*.zip
 **/*.jks

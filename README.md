@@ -3,12 +3,12 @@
 Send APKs from GitLab CI or upload APKs and ZIP files from a browser. QA can search by branch or version code. Scan a QR code or use a permanent latest-build link. **Downloads require sign-in.**
 
 <!-- source-only -->
-[Desktop preview](docs/builds.svg) · [Mobile preview](docs/mobile.svg) · [Download App Delivery](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml)
+[Desktop preview](.github/assets/builds.svg) · [Mobile preview](.github/assets/mobile.svg) · [Download App Delivery](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml)
 
 <details>
 <summary>Preview the build list</summary>
 
-![Build history showing an expanded Stage build](docs/builds.svg)
+![Build history showing an expanded Stage build](.github/assets/builds.svg)
 
 </details>
 

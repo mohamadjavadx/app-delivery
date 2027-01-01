@@ -35,7 +35,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          for file in *.sh scripts/*.sh tests/*.sh examples/*.sh docker/*.sh; do bash -n "$file"; done
+          for file in *.sh scripts/*.sh tests/*.sh examples/*.sh src/main/docker/*.sh; do bash -n "$file"; done
           for file in src/main/resources/web/*.js; do node --check "$file"; done
           python3 -m py_compile scripts/ops.py tests/portal.py
           echo "VERSION=${RELEASE_VERSION:-sha-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
