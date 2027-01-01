@@ -10,18 +10,17 @@ A self-hosted Android build portal for developers and QA. Publish APKs from GitL
 
 ## Deploy with Docker Compose
 
-Get the operator bundle from [Releases](https://github.com/mohamadjavadx/app-delivery/releases) or the [Verify artifacts](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml). Extract it and enter the directory. Release bundles select the image version. For unreleased builds provide your own image and version.
+Download **app-delivery-linux-amd64** or **app-delivery-linux-arm64** from a successful [GitHub Actions run](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml) on main. Each bundle includes the tested Docker image, Compose file, Nginx examples and maintenance scripts. The server can install offline.
+
+[Verify and extract the archive](docs/deployment.md). For a new installation, run these commands inside `app-delivery/`.
 
 ```sh
 cp .env.example .env
 nano .env
-./scripts/check.sh
-docker compose pull
-./scripts/init.sh    # Once, only for a brand-new empty installation
-docker compose up -d
+./install.sh
 ```
 
-Keep the service private until the first Developer verifies TOTP. Add an application and create QA accounts. For existing data skip initialization and read the [upgrade and backup guide](docs/operations.md).
+Confirm `INIT` only for new storage. Keep access private until the first Developer verifies TOTP. For an existing deployment follow the [upgrade and backup guide](docs/operations.md).
 
 Set `PUBLIC_URL` to `https://builds.company.com` or `https://stage.company.com/builds`. Preserve the prefix at the proxy. See [Nginx examples](nginx/) and [configuration](docs/deployment.md).
 
@@ -31,8 +30,14 @@ Use the [GitLab example](examples/gitlab-ci.yml) and [upload script](examples/up
 
 ## Development
 
-Kotlin, Ktor, SQLite, FreeMarker and vanilla JavaScript. Use JDK 17 and `./gradlew test`, then `./gradlew run` for local development with a private `./data` directory. Keep development data separate from production. Build locally with `docker build -t app-delivery:internal-01 .` or generate the operator bundle on Linux with `./scripts/package.sh`.
+Kotlin, Ktor, SQLite, FreeMarker and vanilla JavaScript. Use JDK 17 and `./gradlew test`, then `./gradlew run` for local development with a private `./data` directory. Keep development data separate from production. To build a bundle on a Linux development host, use a clean commit.
 
-Publishing a stable GitHub release tagged `vMAJOR.MINOR.PATCH` runs verification, publishes a versioned multi-platform image to GHCR and attaches the deployment archive. Ordinary pushes only verify and produce a CI artifact.
+```sh
+version=sha-$(git rev-parse HEAD | cut -c1-12)
+docker build -t "app-delivery:$version" .
+./scripts/package.sh "$version"
+```
+
+GitHub Actions builds and tests both architectures on native runners. Pushes and manual runs produce downloadable archives with checksums for 14 days. Publishing a stable [release](https://github.com/mohamadjavadx/app-delivery/releases) tagged `vMAJOR.MINOR.PATCH` separately triggers verification and attachment of the two versioned archives.
 
 [MIT license](LICENSE)
