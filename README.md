@@ -1,43 +1,48 @@
 # App Delivery
 
-Send APKs from GitLab CI or upload APKs and ZIP files from a browser. QA can search by branch or version code. Scan a QR code or use a permanent latest-build link. **Downloads require sign-in.**
+**A self-hosted Android build portal for developers and QA.** Upload from GitLab CI or a browser. Share a QR code or a permanent link to the latest build. Every download requires sign-in.
 
 <!-- source-only -->
-[Desktop preview](.github/assets/builds.svg) · [Mobile preview](.github/assets/mobile.svg) · [Download App Delivery](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml)
+[**Download**](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml) · [Install](#quick-start) · [Architecture](#how-it-works) · [GitLab CI](#gitlab-ci) · [Manage](#maintenance) · [Troubleshoot](#troubleshooting)
 
-<details>
-<summary>Preview the build list</summary>
-
-![Build history showing an expanded Stage build](.github/assets/builds.svg)
-
-</details>
+| [Desktop · Build history](.github/assets/builds.svg) | [Mobile · Download and resume](.github/assets/mobile.svg) |
+| :---: | :---: |
+| [![Desktop preview with a Stage build expanded](.github/assets/builds.svg)](.github/assets/builds.svg) | [![Mobile previews of a QA download and a paused upload](.github/assets/mobile.svg)](.github/assets/mobile.svg) |
 
 <!-- /source-only -->
 ## Quick start
 
-Run **one Docker container** behind your existing HTTPS proxy. SQLite, the TOTP key and uploads share one persistent volume. The bundle installs offline.
+Run **one container** behind your existing HTTPS proxy. The bundle includes the application image and installs offline. A single volume holds SQLite, the TOTP key and uploaded files.
 
-**Existing installation?** Use [Maintenance](#maintenance) → **Upgrade or roll back**. The installer is for empty storage only.
+> [!IMPORTANT]
+> Already running App Delivery? Follow [Upgrade or roll back](#upgrade-or-roll-back). Use `install` only on empty storage.
 
 ### 1. Download
 
-Use a Linux host with Docker Engine, Compose v2 with `--wait`, Python 3.9+ with SQLite, a POSIX shell, tar, gzip and sha256sum.
+On a Linux host with Docker Compose and Python 3.9+, run `uname -m`. Sign in to GitHub, open a successful [Verify run on main](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml?query=branch%3Amain) and download the matching artifact.
+
+| Server | `uname -m` | Artifact |
+| --- | --- | --- |
+| Intel or AMD | `x86_64` | `app-delivery-linux-amd64` |
+| ARM | `aarch64` | `app-delivery-linux-arm64` |
+
+Unzip it on your workstation. Copy the `.tar.gz` and `.sha256` into an empty directory on the server. Keep both for rollback.
 
 <details>
-<summary>Choose your download with <code>uname -m</code></summary>
+<summary>Server requirements and sizing</summary>
 
-| Host | [GitHub Actions artifact](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml) |
-| --- | --- |
-| `x86_64` | `app-delivery-linux-amd64` |
-| `aarch64` | `app-delivery-linux-arm64` |
+- Linux with Docker Engine and Compose v2 supporting `--wait`.
+- Python 3.9+ with SQLite, a POSIX shell, tar, gzip and sha256sum.
+- A hostname, TLS certificate and an existing HTTPS proxy. Phones and the GitLab runner need access.
+- **Planning estimate** — 1–2 vCPUs, 2 GB RAM and 50 GB expandable local SSD. Budget for uploads, temporary files, logs and backups. Allow an additional full copy during restore.
 
-Sign in to GitHub to download an artifact. You can also use a [stable release](https://github.com/mohamadjavadx/app-delivery/releases) when available.
+Actions downloads last 14 days. You can also use a [stable release](https://github.com/mohamadjavadx/app-delivery/releases) when available.
 
 </details>
 
-Unzip the [GitHub Actions artifact](https://github.com/mohamadjavadx/app-delivery/actions/workflows/verify.yml) for your CPU from a successful **main** run. Copy the `.tar.gz` and `.sha256` into an empty directory on the host. Keep both for rollback.
+### 2. Configure and install
 
-### 2. Configure and start
+On the server, verify the checksum before extracting. Stop if verification fails.
 
 ```sh
 sha256sum -c app-delivery-*.tar.gz.sha256 && tar -xzf app-delivery-*.tar.gz
@@ -46,32 +51,60 @@ cp .env.example .env
 nano .env
 ```
 
-Set `PUBLIC_URL` to your external address, such as `https://builds.company.com`. Leave `APP_VERSION` as supplied. The default `DATA_PATH=delivery-data` uses a persistent Docker volume. For a host directory, see [Configuration](#configuration) first.
+Set `PUBLIC_URL` to the address your team will open, such as `https://builds.company.com`. Keep the supplied `APP_VERSION`. The default storage is a persistent Docker volume. To use a host directory, see [Configuration](#configuration) first.
 
 ```sh
 ./delivery install
 docker compose ps
 ```
 
-Check the storage target before typing `INIT`. If startup fails after initialization, fix the error and run `docker compose up -d --wait`. Never initialize again.
+Confirm the storage location before typing `INIT`. Look for **healthy** in the output. If startup fails after initialization, fix the error and run `docker compose up -d --wait`. Never initialize again.
 
-### 3. Connect HTTPS and claim the first account
+### 3. Connect HTTPS and sign in
 
-**Allow only the first Developer to connect until setup is complete.** Route HTTPS to `127.0.0.1:8080` on the Docker host. Preserve the path and allow 500 MB streaming uploads. See [proxy settings](#reverse-proxy).
+> [!WARNING]
+> Restrict access to the first Developer until they finish authenticator setup. The first account gets administrator access.
 
-| `PUBLIC_URL` | Check for HTTP 200 |
+Route HTTPS to `127.0.0.1:8080` on the Docker host. Preserve the path and allow 500 MB streaming uploads. [Check proxy settings](#reverse-proxy).
+
+| Deployment | `PUBLIC_URL` | Expect HTTP 200 |
+| --- | --- | --- |
+| Subdomain | `https://builds.company.com` | `/health/ready` |
+| Subpath | `https://stage.company.com/builds` | `/builds/health/ready` |
+
+1. Open the portal, set a username and password, then verify an authenticator code within ten minutes.
+2. Add an app under **Applications** and QA accounts under **Users**.
+3. Allow team and runner access. Upload a test APK and confirm a QA user can download it.
+
+## How it works
+
+<!-- source-only -->
+```mermaid
+flowchart LR
+    CI["GitLab CI"] -->|APK| P["Existing HTTPS proxy"]
+    Team["Developers and QA"] -->|Browser| P
+    P --> A["App Delivery container"]
+    subgraph Data["One persistent volume"]
+        DB[("SQLite + TOTP key")]
+        Files["Uploads and builds"]
+    end
+    A --> DB
+    A --> Files
+```
+
+<!-- /source-only -->
+App Delivery checks access before serving files. The proxy forwards requests to the container. Keep the data volume private.
+
+| Who | Access |
 | --- | --- |
-| `https://builds.company.com` | `/health/ready` |
-| `https://stage.company.com/builds` | `/builds/health/ready` |
-
-Choose a username and password and verify TOTP within ten minutes. Then allow access for the team and GitLab runner. Create apps under **Applications** and accounts under **Users**. Developers have admin access. QA can download from every app.
+| **Developer** | Upload APKs and ZIPs, edit and pin builds, manage apps, accounts, limits and tokens |
+| **QA** | Search by branch or version code and download builds from every app |
+| **GitLab CI** | Upload APKs with a token |
 
 ## Configuration
 
 <details>
-<summary>Server sizing, storage location and permissions</summary>
-
-Start with an estimated 1–2 vCPUs, 2 GB RAM and 50 GB expandable local SSD. These are planning estimates. Size for the image, uploads, temporary files, logs and backups. Allow an additional full copy during restore.
+<summary>Storage location and permissions</summary>
 
 Use one local Docker daemon, one writer and a stable Compose project name. Keep the deployment directory and operator account consistent. The default volume name depends on the project. Preserve `COMPOSE_PROJECT_NAME` if moving directories. Inspect an existing mount with `docker inspect "$(docker compose ps -aq delivery)" --format '{{json .Mounts}}'`.
 
@@ -108,7 +141,14 @@ For example, set `HOST_PORT=9090`, point the proxy at `127.0.0.1:9090`, apply Co
 <details>
 <summary>Upload limits, retention and interrupted browser uploads</summary>
 
-Developers set limits in **Settings**. Defaults are 100 MB for APKs, 450 MB for ZIPs, 5 MiB per browser chunk and three unpinned builds per application, branch and build type. Pinned builds are extra.
+Developers adjust these defaults in **Settings**.
+
+| Setting | Default |
+| --- | --- |
+| APK limit | 100 MB |
+| ZIP limit | 450 MB |
+| Browser chunk | 5 MiB |
+| Builds kept per app, branch and type | 3 unpinned, plus every pinned build |
 
 `FILE_CEILING_MB` caps file sizes. Set the proxy request limit to at least `(FILE_CEILING_MB + 1) × 1,000,000` bytes for multipart overhead. It applies to a whole CI request or one browser PATCH. Lower panel limits before reducing the ceiling. Existing browser uploads keep their accepted size and chunk size. Let them finish before lowering proxy limits.
 
@@ -230,24 +270,28 @@ Use `stage`, `prelive` or `live`. `VERSION_CODE` and `TITLE` are optional. For a
 <!-- /source-only -->
 ## Maintenance
 
-Run `./delivery` or `./delivery help` to see all commands. Work from the deployment directory, one operator at a time. The tool uses Python’s standard library. Image loading and storage initialization are built in.
-
-| Command | What it does |
-| --- | --- |
-| `./delivery install` | Set up a new instance on empty storage |
-| `./delivery check` | Validate settings, port, image and storage |
-| `./delivery upgrade` | Back up and upgrade the existing instance |
-| `./delivery backup` | Pause the service and create a verified backup |
-| `./delivery restore backup.tar.gz` | Restore a backup with its matching checksum |
-
-Use Docker Compose for the running service.
+Run `./delivery` to see help. Run one operation at a time from the deployment directory.
 
 | Task | Command |
 | --- | --- |
-| Check health | `docker compose ps` |
-| Follow logs | `docker compose logs --tail=100 -f delivery` |
+| Check configuration and storage | `./delivery check` |
+| See service health | `docker compose ps` |
+| Watch logs | `docker compose logs --tail=100 -f delivery` |
+| Back up with downtime | `./delivery backup` |
+| [Upgrade an existing installation](#upgrade-or-roll-back) | `./delivery upgrade` after unpacking the new bundle |
+| [Restore a backup](#backup-and-restore) | `./delivery restore backup.tar.gz` |
+
+<details>
+<summary>Start, stop or restart the service</summary>
+
+| Action | Command |
+| --- | --- |
+| Stop | `docker compose stop delivery` |
+| Start | `docker compose start delivery` |
 | Restart | `docker compose restart delivery` |
-| Stop or start | `docker compose stop delivery` or `docker compose start delivery` |
+| Apply changed settings | `docker compose up -d --wait` |
+
+</details>
 
 <details>
 <summary>Health checks, disk space and startup</summary>
@@ -262,45 +306,14 @@ Review `df -h` and the logs. The app warns below the larger of 1 GB or twice the
 
 </details>
 
+### Backup and restore
+
 <details>
 <summary>Back up the database, TOTP key and files</summary>
 
 Run `./delivery backup` daily. The service stays offline during compression and verification. The script captures SQLite and associated files, `totp.key`, published files and temporary uploads. It checks SQLite integrity, key size and published file lengths, then restores the previous running state on success or safe failure. Check the service manually after a host failure.
 
 Keep `backups/*.tar.gz` with the matching `.sha256`. These files contain private binaries, credentials and sessions. Encrypt copies off-host and restrict access. Retain the bundle, `.env` and TLS configuration separately. Plan for an extra database copy in temporary space. Keep a trusted backup before any restore.
-
-</details>
-
-<details>
-<summary>Upgrade or roll back</summary>
-
-Pause writes and schedule downtime. Keep the previous bundle, checksum, project name, `.env` and custom files. Read migration notes before switching versions. Keep any customized proxy configuration outside the deployment folder.
-
-**First upgrade from an older Compose setup** — preserve the existing project name, storage and original Compose file. Before replacing files, verify the mount and save the original image under a spare local tag.
-
-```sh
-cid=$(docker compose ps -aq delivery)
-docker inspect "$cid" --format '{{json .Mounts}}'
-docker image tag "$(docker inspect "$cid" --format '{{.Image}}')" app-delivery:before-upgrade
-```
-
-Keep the existing container for the upgrade check. If `.env` is missing, create it using the incoming template and existing URL and storage. If the container is missing, verify the original mount manually and use `./delivery check` and `./delivery backup` from the matching bundle before starting. Never run the fresh installer on existing data.
-
-**Upgrade** — place only the new archive and checksum in a private directory such as `$HOME/incoming-delivery`. From the existing deployment folder run these commands.
-
-```sh
-incoming="$HOME/incoming-delivery"
-(cd "$incoming" && sha256sum -c app-delivery-*.tar.gz.sha256) &&
-  tar -xzf "$incoming"/app-delivery-*.tar.gz --strip-components=1 &&
-  ./delivery upgrade
-docker compose ps
-```
-
-Extraction replaces shipped files. If upgrading from older scripts, update scheduled jobs to call `./delivery`. Extraction leaves older files in place. Keep them with the old bundle for rollback. The upgrade command checks the image and storage, stops delivery, verifies a backup, saves previous settings alongside it as `*.tar.gz.env` and updates only `APP_VERSION`. It starts the new version even if previously stopped. Check HTTPS, login and downloads before resuming writes.
-
-**Rollback** — stop the new service first. For a compatible schema, verify and extract the previous bundle into the same directory. Restore its saved `.env` with mode 600. Run `./delivery check` and `docker compose up -d --wait`. For an older bundle without `delivery`, follow that version’s README instead.
-
-This version uses SQLite schema 1 and refuses unknown versions. There is no automatic downgrade. If compatibility is unknown or a migration is incompatible, preserve current data and restore the pre-upgrade backup with the matching bundle in a separate location. Reconcile later writes before switching back.
 
 </details>
 
@@ -322,6 +335,57 @@ The script checks the checksum and SQLite integrity before stopping a running se
 **Restore drill.** Keep the target private. Verify readiness, a known TOTP login, user roles, application IDs and a downloaded file against its original hash. Try a QR and latest link through the target hostname. Test resuming only if the original upload is still valid and the browser has its session. For a move, switch DNS or proxy only after these checks. Keep the old instance stopped. Review restored sessions and rotate the CI token if an older backup could reactivate revoked access.
 
 </details>
+
+### Upgrade or roll back
+
+<details>
+<summary>Prepare the current installation</summary>
+
+Pause writes and schedule downtime. Keep the previous bundle, checksum, project name, `.env` and custom files. Read migration notes before switching versions. Keep any customized proxy configuration outside the deployment folder.
+
+**First upgrade from an older Compose setup** — preserve the existing project name, storage and original Compose file. Before replacing files, verify the mount and save the original image under a spare local tag.
+
+```sh
+cid=$(docker compose ps -aq delivery)
+docker inspect "$cid" --format '{{json .Mounts}}'
+docker image tag "$(docker inspect "$cid" --format '{{.Image}}')" app-delivery:before-upgrade
+```
+
+Keep the existing container for the upgrade check. If `.env` is missing, create it using the incoming template and existing URL and storage. If the container is missing, verify the original mount manually and use `./delivery check` and `./delivery backup` from the matching bundle before starting. Never run the fresh installer on existing data.
+
+</details>
+
+<details>
+<summary>Install a new bundle over the existing instance</summary>
+
+Place only the new archive and checksum in a private directory such as `$HOME/incoming-delivery`. From the existing deployment folder run these commands.
+
+```sh
+incoming="$HOME/incoming-delivery"
+(cd "$incoming" && sha256sum -c app-delivery-*.tar.gz.sha256) &&
+  tar -xzf "$incoming"/app-delivery-*.tar.gz --strip-components=1 &&
+  ./delivery upgrade
+docker compose ps
+```
+
+Extraction replaces shipped files. If upgrading from older scripts, update scheduled jobs to call `./delivery`. Extraction leaves older files in place. Keep them with the old bundle for rollback.
+
+1. The upgrade command checks the image and storage, stops delivery and verifies a backup.
+2. It saves the previous settings alongside the backup as `*.tar.gz.env` and updates only `APP_VERSION`.
+3. It starts the new version even if previously stopped. Verify HTTPS, login and downloads before resuming writes.
+
+</details>
+
+<details>
+<summary>Return to the previous version</summary>
+
+Stop the new service first. For a compatible schema, verify and extract the previous bundle into the same directory. Restore its saved `.env` with mode 600. Run `./delivery check` and `docker compose up -d --wait`. For an older bundle without `delivery`, follow that version’s README instead.
+
+This version uses SQLite schema 1 and refuses unknown versions. There is no automatic downgrade. If compatibility is unknown or a migration is incompatible, preserve current data and restore the pre-upgrade backup with the matching bundle in a separate location. Reconcile later writes before switching back.
+
+</details>
+
+## Troubleshooting
 
 <details>
 <summary>Recover a Developer account</summary>
@@ -354,6 +418,8 @@ Recovery revokes that account's sessions and requires TOTP enrollment at the nex
 </details>
 
 <!-- source-only -->
+## Development
+
 <details>
 <summary>Develop locally or build a bundle from source</summary>
 
