@@ -21,6 +21,5 @@ dist/
 *.tar.gz.sha256
 
 /image.tar
-/image.tar.sha256
-/platform
-/layers.json
+/manifest.json
+__pycache__/

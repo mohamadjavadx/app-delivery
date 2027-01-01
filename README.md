@@ -49,7 +49,7 @@ nano .env
 Set `PUBLIC_URL` to your external address, such as `https://builds.company.com`. Leave `APP_VERSION` as supplied. The default `DATA_PATH=delivery-data` uses a persistent Docker volume. For a host directory, see [Configuration](#configuration) first.
 
 ```sh
-./install.sh
+./delivery install
 docker compose ps
 ```
 
@@ -88,7 +88,7 @@ The container runs as UID and GID 10001. Adjust for user namespaces if needed. K
 <details>
 <summary>All .env settings and how to change the host port</summary>
 
-Compose reads `.env`. Exported shell variables may override it. Keep it private and out of Git. Run `./scripts/check.sh` after changes, then `docker compose up -d` to apply them. Restart alone does not apply changed settings.
+Compose reads `.env`. Exported shell variables may override it. Keep it private and out of Git. Run `./delivery check` after changes, then `docker compose up -d` to apply them. Restart alone does not apply changed settings.
 
 | Variable | Default or example | Meaning |
 | --- | --- | --- |
@@ -203,6 +203,7 @@ server {
 
 </details>
 
+<!-- source-only -->
 ## GitLab CI
 
 <details>
@@ -226,23 +227,32 @@ Use `stage`, `prelive` or `live`. `VERSION_CODE` and `TITLE` are optional. For a
 
 </details>
 
+<!-- /source-only -->
 ## Maintenance
 
-Run commands from the deployment directory, one operator at a time.
+Run `./delivery` or `./delivery help` to see all commands. Work from the deployment directory, one operator at a time. The tool uses Python’s standard library. Image loading and storage initialization are built in.
+
+| Command | What it does |
+| --- | --- |
+| `./delivery install` | Set up a new instance on empty storage |
+| `./delivery check` | Validate settings, port, image and storage |
+| `./delivery upgrade` | Back up and upgrade the existing instance |
+| `./delivery backup` | Pause the service and create a verified backup |
+| `./delivery restore backup.tar.gz` | Restore a backup with its matching checksum |
+
+Use Docker Compose for the running service.
 
 | Task | Command |
 | --- | --- |
-| Validate settings and storage | `./scripts/check.sh` |
 | Check health | `docker compose ps` |
 | Follow logs | `docker compose logs --tail=100 -f delivery` |
 | Restart | `docker compose restart delivery` |
 | Stop or start | `docker compose stop delivery` or `docker compose start delivery` |
-| Back up (service pauses) | `./scripts/backup.sh` |
 
 <details>
 <summary>Health checks, disk space and startup</summary>
 
-`check.sh` verifies configuration, local image, port, mount identity, permissions and free space where available. Its read-only checks cannot guarantee a successful write. For preflight before initialization, run `./scripts/load.sh` first.
+`./delivery check` verifies configuration, local image, port, mount identity, permissions and free space where available. Its read-only checks cannot guarantee a successful write. If the configured image is missing, the tool verifies and loads it from `image.tar` using `manifest.json`. This changes only the local Docker image cache.
 
 `/health/live` checks the HTTP process. `/health/ready` and `/health` also check SQLite and storage writes. Prepend the configured path. Expect 200 when ready or 503 on failure.
 
@@ -255,7 +265,7 @@ Review `df -h` and the logs. The app warns below the larger of 1 GB or twice the
 <details>
 <summary>Back up the database, TOTP key and files</summary>
 
-Run `./scripts/backup.sh` daily. The service stays offline during compression and verification. The script captures SQLite and associated files, `totp.key`, published files and temporary uploads. It checks SQLite integrity, key size and published file lengths, then restores the previous running state on success or safe failure. Check the service manually after a host failure.
+Run `./delivery backup` daily. The service stays offline during compression and verification. The script captures SQLite and associated files, `totp.key`, published files and temporary uploads. It checks SQLite integrity, key size and published file lengths, then restores the previous running state on success or safe failure. Check the service manually after a host failure.
 
 Keep `backups/*.tar.gz` with the matching `.sha256`. These files contain private binaries, credentials and sessions. Encrypt copies off-host and restrict access. Retain the bundle, `.env` and TLS configuration separately. Plan for an extra database copy in temporary space. Keep a trusted backup before any restore.
 
@@ -274,7 +284,7 @@ docker inspect "$cid" --format '{{json .Mounts}}'
 docker image tag "$(docker inspect "$cid" --format '{{.Image}}')" app-delivery:before-upgrade
 ```
 
-Keep the existing container for the upgrade check. If `.env` is missing, create it using the incoming template and existing URL and storage. If the container is missing, verify the original mount manually and use the matching version's load, check and backup scripts before starting. Never run the fresh installer on existing data.
+Keep the existing container for the upgrade check. If `.env` is missing, create it using the incoming template and existing URL and storage. If the container is missing, verify the original mount manually and use `./delivery check` and `./delivery backup` from the matching bundle before starting. Never run the fresh installer on existing data.
 
 **Upgrade** — place only the new archive and checksum in a private directory such as `$HOME/incoming-delivery`. From the existing deployment folder run these commands.
 
@@ -282,13 +292,13 @@ Keep the existing container for the upgrade check. If `.env` is missing, create 
 incoming="$HOME/incoming-delivery"
 (cd "$incoming" && sha256sum -c app-delivery-*.tar.gz.sha256) &&
   tar -xzf "$incoming"/app-delivery-*.tar.gz --strip-components=1 &&
-  ./upgrade.sh
+  ./delivery upgrade
 docker compose ps
 ```
 
-Extraction replaces shipped files. The script checks the image and storage, stops delivery, verifies a backup, saves previous settings alongside it as `*.tar.gz.env` and updates only `APP_VERSION`. It starts the new version even if previously stopped. Check HTTPS, login and downloads before resuming writes.
+Extraction replaces shipped files. If upgrading from older scripts, update scheduled jobs to call `./delivery`. Extraction leaves older files in place. Keep them with the old bundle for rollback. The upgrade command checks the image and storage, stops delivery, verifies a backup, saves previous settings alongside it as `*.tar.gz.env` and updates only `APP_VERSION`. It starts the new version even if previously stopped. Check HTTPS, login and downloads before resuming writes.
 
-**Rollback** — stop the new service first. For a compatible schema, verify and extract the previous bundle into the same directory. Restore its saved `.env` with mode 600. Run `./scripts/load.sh`, `./scripts/check.sh` and `docker compose up -d --wait`.
+**Rollback** — stop the new service first. For a compatible schema, verify and extract the previous bundle into the same directory. Restore its saved `.env` with mode 600. Run `./delivery check` and `docker compose up -d --wait`. For an older bundle without `delivery`, follow that version’s README instead.
 
 This version uses SQLite schema 1 and refuses unknown versions. There is no automatic downgrade. If compatibility is unknown or a migration is incompatible, preserve current data and restore the pre-upgrade backup with the matching bundle in a separate location. Reconcile later writes before switching back.
 
@@ -297,12 +307,12 @@ This version uses SQLite schema 1 and refuses unknown versions. There is no auto
 <details>
 <summary>Restore a backup, move servers or change storage</summary>
 
-1. On the source, verify the current mount. For a migration, stop writes and run `docker compose stop delivery` before `./scripts/backup.sh` so the source stays offline. Preserve the original volume.
+1. On the source, verify the current mount. For a migration, stop writes and run `docker compose stop delivery` before `./delivery backup` so the source stays offline. Preserve the original volume.
 2. On a separate host or in a **different Compose project** with its own port, use the same version and isolated storage. Set `DATA_PATH=delivery-data` for a named volume or use a fresh directory owned by 10001:10001 for a bind mount. This works in either direction. Transfer the archive and checksum securely.
-3. Extract the matching bundle, configure `.env` and run `./scripts/load.sh` followed by `./scripts/check.sh`. **Skip installation and initialization.** Restore can prepare a missing named volume. For replacement of existing data, retain another independent backup.
+3. Extract the matching bundle, configure `.env` and run `./delivery check`. **Skip installation and initialization.** Restore can prepare a missing named volume. For replacement of existing data, retain another independent backup.
 
 ```sh
-./scripts/restore.sh /protected/path/backup.tar.gz
+./delivery restore /protected/path/backup.tar.gz
 docker compose up -d --wait
 docker compose ps
 ```
@@ -334,7 +344,7 @@ Recovery revokes that account's sessions and requires TOTP enrollment at the nex
 | Symptom | Check |
 | --- | --- |
 | Empty mount, missing key or first login unexpectedly appears | Restrict access, stop and check project name, mount and the matching database/key backup. Do not initialize again. |
-| Missing or incompatible image | Compare `uname -m` with the archive name. Verify the checksum, run `./scripts/load.sh` and check `APP_VERSION` against `.env.example`. |
+| Missing or incompatible image | Compare `uname -m` with the archive name. Verify the checksum, run `./delivery check` and compare `APP_VERSION` against `.env.example`. |
 | 502 or unhealthy | Check container logs, host port, disk, SQLite file, UID 10001 and proxy prefix. Test the ready URL on loopback. |
 | 401 or 403 | Check sign-in, server and phone clocks, exact public origin, cookie scope, HTTPS and proxy headers. CI tokens cannot download files. |
 | 404 after moving | Preserve the prefix on the upstream request, including for assets and the base page. Set the same full PUBLIC_URL in CI. |
@@ -352,7 +362,7 @@ Kotlin, Ktor, SQLite, FreeMarker and vanilla JavaScript. Use JDK 17 and `./gradl
 ```sh
 version=sha-$(git rev-parse HEAD | cut -c1-12)
 docker build -t "app-delivery:$version" .
-./scripts/package.sh "$version"
+./.github/scripts/package.sh "$version"
 ```
 
 GitHub Actions builds and tests both architectures on native runners. Pushes and manual runs produce downloadable archives with checksums for 14 days. Publishing a stable [release](https://github.com/mohamadjavadx/app-delivery/releases) tagged `vMAJOR.MINOR.PATCH` separately triggers verification and attachment of the two versioned archives.

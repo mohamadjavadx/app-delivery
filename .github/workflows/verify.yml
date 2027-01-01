@@ -35,15 +35,15 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          for file in *.sh scripts/*.sh tests/*.sh examples/*.sh src/main/docker/*.sh; do bash -n "$file"; done
+          for file in .github/scripts/*.sh tests/*.sh examples/*.sh src/main/docker/*.sh; do bash -n "$file"; done
           for file in src/main/resources/web/*.js; do node --check "$file"; done
-          python3 -m py_compile scripts/ops.py tests/portal.py
+          python3 -m py_compile delivery tests/portal.py
           echo "VERSION=${RELEASE_VERSION:-sha-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon test
       - name: Build and save native Linux image
         run: |
           docker build --provenance=false --tag "app-delivery:$VERSION" .
-          ./scripts/package.sh "$VERSION"
+          ./.github/scripts/package.sh "$VERSION"
           test -s "dist/app-delivery-$VERSION-linux-${{ matrix.arch }}.tar.gz"
       - name: Exercise the extracted bundle with Docker Compose and Nginx
         run: ./tests/integration.sh "$VERSION"

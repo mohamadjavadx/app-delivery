@@ -27,7 +27,7 @@ fun prepareData(root: Path, allowNew: Boolean, requireNew: Boolean): Boolean {
         throw ConfigurationError("Restore interrupted. Inspect the restore staging directory before starting.")
     val fresh = Files.list(root).use { it.findAny().isEmpty }
     if (fresh) {
-        if (!allowNew) throw ConfigurationError("Empty storage. Check DATA_PATH and Compose project. Use scripts/init.sh only for a new installation.")
+        if (!allowNew) throw ConfigurationError("Empty storage. Check DATA_PATH and Compose project. Use ./delivery install only for a new installation.")
         ops.info("Initializing empty storage")
         for (name in listOf("files","temp","database")) Files.createDirectory(root.resolve(name))
     } else {

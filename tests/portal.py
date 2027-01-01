@@ -87,7 +87,7 @@ request("POST","/api/settings",dict(chunk=1))
 pathlib.Path("sample.apk").write_bytes(sample)
 env = dict(os.environ,DISTRIBUTION_TOKEN=token,APPLICATION_ID=str(app),DISTRIBUTION_URL=site,
            BRANCH="fix/sample",VERSION_CODE="")
-proc = subprocess.run(["bash","examples/upload.sh","stage","sample.apk"],env=env,capture_output=True)
+proc = subprocess.run(["bash",pathlib.Path(__file__).resolve().parents[1]/"examples/upload.sh","stage","sample.apk"],env=env,capture_output=True)
 assert proc.returncode==0,proc.returncode
 assert json.loads(proc.stdout)["url"]==origin+listing+"?build=1"
 assert b"<svg" in request("GET","/api/builds/1/qr")

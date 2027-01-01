@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Operator tools. Resolve the exact Compose model instead of sourcing .env."""
 import datetime
 import fcntl
@@ -16,7 +17,7 @@ import tarfile
 import tempfile
 from urllib.parse import urlsplit
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent
 PARTS = ("database", "files", "temp")
 COMPOSE = ["docker", "compose", "-f", "compose.yaml"]
 
@@ -69,30 +70,45 @@ def validate(cfg):
             "Use the bundle's local image and APP_VERSION from .env.example.")
 
 
-def load_bundle():
+def load_bundle(expected_image=None):
+    """Verify a trusted offline bundle and import it only when the tag is absent."""
     require(shutil.which("docker"), "Install Docker Engine and Compose v2.")
-    version = re.findall(r"^APP_VERSION=([a-zA-Z0-9_.-]+)$", (ROOT/".env.example").read_text(), re.M)
-    require(len(version) == 1 and (ROOT/"image.tar").is_file(),
-            "Extract the full Linux bundle, including image.tar and .env.example.")
-    platform = (ROOT/"platform").read_text().strip()
+    try:
+        manifest = json.loads((ROOT/"manifest.json").read_text())
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("Missing or invalid manifest.json. Extract the full bundle again.") from exc
+    require(isinstance(manifest, dict), "Expected a JSON object in manifest.json.")
+    version = manifest.get("version")
+    platform = manifest.get("platform")
+    checksum = manifest.get("sha256")
+    layers = manifest.get("layers")
+    require(isinstance(version, str) and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+|sha-[0-9a-f]{12}(-[0-9]+\.[0-9]+)?", version)
+            and platform in ("linux-amd64", "linux-arm64")
+            and isinstance(checksum, str) and re.fullmatch(r"[0-9a-f]{64}", checksum)
+            and isinstance(layers, list) and layers
+            and all(isinstance(layer, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", layer) for layer in layers),
+            "Invalid image metadata in manifest.json. Verify and extract the original archive.")
+    image = "app-delivery:" + version
+    require(expected_image is None or expected_image == image,
+            f"Missing {expected_image}. Use its matching bundle or check APP_VERSION in .env.")
+    require((ROOT/"image.tar").is_file() and (ROOT/".env.example").is_file()
+            and "APP_VERSION=" + version in (ROOT/".env.example").read_text().splitlines(),
+            "Extract image.tar, manifest.json and .env.example from the same bundle.")
     host = run(["docker","version","--format","{{.Server.Os}}-{{.Server.Arch}}"],
                "Cannot contact Docker. Check daemon status and permissions.")
     require(host == platform, f"Bundle is for {platform}. Get the {host} bundle instead.")
-    image = "app-delivery:" + version[0]
     inspect = ["docker","image","inspect","--format","{{json .RootFS.Layers}}",image]
-    expected = (ROOT/"layers.json").read_text().strip()
     with (ROOT/"image.tar").open("rb") as src:
-        require(digest(src) == (ROOT/"image.tar.sha256").read_text().split()[0],
-                "Damaged image.tar. Verify the download and extract again.")
+        require(digest(src) == checksum, "Damaged image.tar. Verify the download and extract again.")
         local = run(inspect, "", optional=True)
         if local is None:
             src.seek(0)
             run(["docker","image","load"], "Image load failed. Check Docker disk space.", stdin=src)
             local = run(inspect, "Missing expected tag after image load. Recheck the bundle.")
-        require(local == expected,
+        require(json.loads(local) == layers,
                 f"Different image already tagged {image}. Preserve it under another name and resolve the conflict.")
     print("PASS Verified local image",image,platform)
-    return version[0]
+    return version
 
 
 class Deployment:
@@ -190,6 +206,11 @@ df -Pk . | awk 'END {print $4}'
             print("WARNING Low disk space. Expand storage before new uploads.")
         return state,free
 
+    def ensure_image(self):
+        if not run(["docker","image","inspect",self.image],"",optional=True):
+            load_bundle(self.image)
+        print("PASS Image available locally")
+
     def check(self):
         port = int(self.cfg["ports"][0]["published"])
         if port != self.running_port:
@@ -199,17 +220,15 @@ df -Pk . | awk 'END {print $4}'
                 except OSError:
                     raise RuntimeError("HOST_PORT unavailable. Choose a free loopback port.")
         print("PASS Loopback port",port,"already in use by delivery" if port == self.running_port else "available")
-        local = run(["docker","image","inspect",self.image],"",optional=True)
-        require(local, "Missing " + self.image + ". Run ./scripts/load.sh from its bundle and check APP_VERSION.")
-        print("PASS Image available locally")
+        self.ensure_image()
         if not self.exists():
-            print("WARNING No named volume. Check project name. For a new installation run ./scripts/init.sh.")
+            print("WARNING No named volume. Confirm the project name before installing.")
             if shutil.disk_usage(ROOT).free < 1000000000:
                 print("WARNING Less than 1 GB available on the project filesystem.")
             return "missing"
         state = self.inspect()[0]
         if state == "empty":
-            print("WARNING Empty mount. Verify DATA_PATH before running ./scripts/init.sh.")
+            print("WARNING Empty mount. Confirm DATA_PATH before installing.")
         return state
 
     def initialize(self):
@@ -406,37 +425,63 @@ def deploy(command):
     dep.start()
 
 
+HELP = """App Delivery
+
+Usage
+  ./delivery <command>
+
+Installation
+  install             Set up a new instance on empty storage
+  upgrade             Back up and upgrade an existing instance
+  check               Check configuration, image, port and storage
+
+Maintenance
+  backup              Pause the service and create a verified backup
+  restore <file>      Restore a backup with its .sha256 file
+  help                Show this guide
+
+Example
+  ./delivery restore backups/backup.tar.gz
+"""
+
+
 def main():
+    args = sys.argv[1:]
+    if not args or args in (["help"], ["-h"], ["--help"]):
+        print(HELP, end="")
+        return
+    command = args[0]
+    require(command in ("install", "upgrade", "check", "backup", "restore"),
+            "Unknown command. Run ./delivery help for available commands.")
+    if command == "restore":
+        require(len(args) == 2, "Usage: ./delivery restore <backup.tar.gz>")
+    else:
+        require(len(args) == 1, f"Usage: ./delivery {command}")
+    require(sys.version_info >= (3,9),"Install Python 3.9 or newer.")
     os.umask(0o077)
     signal.signal(signal.SIGTERM,lambda *_: sys.exit(1))
-    command = sys.argv[1]
-    require(len(sys.argv) == (3 if command=="restore" else 2),"Expected only the backup path for restore, no arguments otherwise.")
-    require(sys.version_info >= (3,9),"Install Python 3.9 or newer.")
     # Serialize operator actions without writing a lock file or touching live data.
     lock = os.open(ROOT,os.O_RDONLY)
     fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
-    if command == "load":
-        load_bundle()
-        return
     if command in ("install", "upgrade"):
         deploy(command)
         return
     dep = Deployment()
     if command == "check":
         dep.check()
-    elif command == "init":
-        dep.initialize()
-    elif command == "backup":
+        return
+    # Existing containers provide their own helper image, even during upgrades.
+    if not dep.cid:
+        dep.ensure_image()
+    if command == "backup":
         require(dep.exists(),"No volume found. Check project name and DATA_PATH.")
         try:
             dep.stop()
             backup(dep)
         finally:
             dep.restart()
-    elif command == "restore":
-        restore(dep,Path(sys.argv[2]).resolve())
     else:
-        raise RuntimeError("Unknown operation.")
+        restore(dep,Path(args[1]).absolute())
 
 
 if __name__=="__main__":
