@@ -13,12 +13,11 @@ arch=$(docker image inspect --format '{{.Os}}-{{.Architecture}}' "$image")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 dir="$work/app-delivery"
-mkdir -p "$dir"/{nginx,scripts,docs,examples} dist
+mkdir -p "$dir"/{scripts,examples} dist
 cp compose.yaml LICENSE install.sh upgrade.sh "$dir/"
 sed "s/^APP_VERSION=.*/APP_VERSION=$version/" .env.example >"$dir/.env.example"
-sed 's|](operations.md)|](docs/operations.md)|g' docs/deployment.md >"$dir/README.md"
-cp docs/operations.md "$dir/docs/"
-cp nginx/{delivery.inc,subdomain.conf.example,subpath.conf.example} "$dir/nginx/"
+# Keep the same guide offline, without repository previews or source build steps.
+sed '/^<!-- source-only -->$/,/^<!-- \/source-only -->$/d' README.md >"$dir/README.md"
 cp scripts/{init.sh,check.sh,backup.sh,restore.sh,load.sh,ops.py} "$dir/scripts/"
 cp examples/{gitlab-ci.yml,upload.sh} "$dir/examples/"
 chmod 755 "$dir"/*.sh "$dir"/scripts/*.sh

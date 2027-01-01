@@ -11,6 +11,23 @@ root="$root/app-delivery"
 cd "$root"
 test ! -e .env && test ! -e src && test -x install.sh && test -x upgrade.sh
 unset COMPOSE_FILE DATA_PATH APP_VERSION PUBLIC_URL HOST_PORT FILE_CEILING_MB
+# Test the exact examples that operators see. Only CI creates proxy files.
+test ! -e nginx
+test ! -e docs
+test "$(find . -name '*.md' -type f)" = "./README.md"
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+guide = Path("README.md").read_text()
+examples = re.findall(r"^```nginx\n# ([\w.]+)\n(.*?)^```$", guide, re.M | re.S)
+expected = {"delivery.inc", "subdomain.conf", "subpath.conf"}
+if len(examples) != len(expected) or {name for name, _ in examples} != expected:
+    raise SystemExit("Expected one shared snippet and both server examples in README.md")
+Path("proxy").mkdir()
+for name, body in examples:
+    (Path("proxy") / name).write_text(body)
+PY
 docker image rm "app-delivery:$version"
 cp platform saved-platform
 echo linux-wrong >platform
@@ -41,8 +58,8 @@ for style in subdomain subpath; do
   sed -e "s|^PUBLIC_URL=.*|PUBLIC_URL=https://localhost$prefix/|" \
     -e "s/^HOST_PORT=.*/HOST_PORT=$port/" -e "s|^DATA_PATH=.*|DATA_PATH=$data|" \
     -e 's/^FILE_CEILING_MB=.*/FILE_CEILING_MB=470/' .env.example >.env
-  sed -i "s/127.0.0.1:8080/127.0.0.1:$port/" nginx/delivery.inc
-  sed -E 's/(stage|builds)\.company\.com/localhost/' "nginx/$style.conf.example" >server.conf
+  sed -i "s/127.0.0.1:8080/127.0.0.1:$port/" proxy/delivery.inc
+  sed -E 's/(stage|builds)\.company\.com/localhost/' "proxy/$style.conf" >server.conf
   if PUBLIC_URL=http://unsafe.example ./scripts/check.sh; then exit 1; fi
   if FILE_CEILING_MB=0 ./scripts/check.sh; then exit 1; fi
   if APP_VERSION=absent ./scripts/check.sh; then exit 1; fi
@@ -54,7 +71,7 @@ for style in subdomain subpath; do
   ./scripts/check.sh
   docker run -d --name "$proxy" --network host \
     -v "$root/server.conf:/etc/nginx/conf.d/default.conf:ro" \
-    -v "$root/tls:/etc/nginx/tls:ro" -v "$root/nginx:/etc/nginx/snippets:ro" nginx:stable-alpine
+    -v "$root/tls:/etc/nginx/tls:ro" -v "$root/proxy:/etc/nginx/snippets:ro" nginx:stable-alpine
   curl --fail --silent --show-error --retry 10 --retry-connrefused "https://localhost$prefix/health"
   python3 "$suite/portal.py" "$prefix" create
   # Simulate an existing installation at a different local tag.
