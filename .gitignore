@@ -19,3 +19,8 @@ backups/
 dist/
 *.tar.gz
 *.tar.gz.sha256
+
+/image.tar
+/image.tar.sha256
+/platform
+/layers.json

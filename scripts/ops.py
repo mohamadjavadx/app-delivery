@@ -64,10 +64,35 @@ def validate(cfg):
     require(port["host_ip"] == "127.0.0.1" and port["target"] == 8080
             and len(cfg["ports"]) == 1 and 1 <= int(port["published"]) <= 65535,
             "Set HOST_PORT to one available port from 1 to 65535.")
-    image = cfg["image"]
-    require(re.fullmatch(r"[a-z0-9][a-z0-9._:/-]*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}(@sha256:[0-9a-f]{64})?", image)
-            and image.split("@")[0].rsplit(":",1)[1] != "latest",
-            "Set APP_IMAGE to a registry repository and APP_VERSION to a pinned version, never latest.")
+    require(re.fullmatch(r"app-delivery:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}", cfg["image"])
+            and cfg["image"] != "app-delivery:latest" and cfg["pull_policy"] == "never",
+            "Use the bundle's local image and APP_VERSION from .env.example.")
+
+
+def load_bundle():
+    require(shutil.which("docker"), "Install Docker Engine and Compose v2.")
+    version = re.findall(r"^APP_VERSION=([a-zA-Z0-9_.-]+)$", (ROOT/".env.example").read_text(), re.M)
+    require(len(version) == 1 and (ROOT/"image.tar").is_file(),
+            "Extract the full Linux bundle, including image.tar and .env.example.")
+    platform = (ROOT/"platform").read_text().strip()
+    host = run(["docker","version","--format","{{.Server.Os}}-{{.Server.Arch}}"],
+               "Cannot contact Docker. Check daemon status and permissions.")
+    require(host == platform, f"Bundle is for {platform}. Get the {host} bundle instead.")
+    image = "app-delivery:" + version[0]
+    inspect = ["docker","image","inspect","--format","{{json .RootFS.Layers}}",image]
+    expected = (ROOT/"layers.json").read_text().strip()
+    with (ROOT/"image.tar").open("rb") as src:
+        require(digest(src) == (ROOT/"image.tar.sha256").read_text().split()[0],
+                "Damaged image.tar. Verify the download and extract again.")
+        local = run(inspect, "", optional=True)
+        if local is None:
+            src.seek(0)
+            run(["docker","image","load"], "Image load failed. Check Docker disk space.", stdin=src)
+            local = run(inspect, "Missing expected tag after image load. Recheck the bundle.")
+        require(local == expected,
+                f"Different image already tagged {image}. Preserve it under another name and resolve the conflict.")
+    print("PASS Verified local image",image,platform)
+    return version[0]
 
 
 class Deployment:
@@ -123,7 +148,7 @@ class Deployment:
         if not write:
             mount += ",readonly"
         # Read-only helpers must not consume confirmation from the operator's stdin.
-        return ["docker","run","--rm",*(["-i"] if write else []),"--network","none","--user","10001:10001",
+        return ["docker","run","--pull=never","--rm",*(["-i"] if write else []),"--network","none","--user","10001:10001",
                 "--mount",mount,"--entrypoint","/bin/bash",self.helper,"-euc","cd /data\n"+script]
 
     def inspect(self):
@@ -175,21 +200,28 @@ df -Pk . | awk 'END {print $4}'
                     raise RuntimeError("HOST_PORT unavailable. Choose a free loopback port.")
         print("PASS Loopback port",port,"already in use by delivery" if port == self.running_port else "available")
         local = run(["docker","image","inspect",self.image],"",optional=True)
-        if not local:
-            run(["docker","manifest","inspect",self.image],
-                "Image not available. Check registry login, APP_IMAGE and APP_VERSION or load the image locally.")
-            print("PASS Registry manifest available. Run docker compose pull for local checks.")
-        else:
-            print("PASS Image available locally")
+        require(local, "Missing " + self.image + ". Run ./scripts/load.sh from its bundle and check APP_VERSION.")
+        print("PASS Image available locally")
         if not self.exists():
             print("WARNING No named volume. Check project name. For a new installation run ./scripts/init.sh.")
             if shutil.disk_usage(ROOT).free < 1000000000:
                 print("WARNING Less than 1 GB available on the project filesystem.")
-        elif local or self.cid:
-            if self.inspect()[0] == "empty":
-                print("WARNING Empty mount. Verify DATA_PATH before running ./scripts/init.sh.")
-        else:
-            print("WARNING Pull the image then rerun check.sh to verify storage as UID 10001.")
+            return "missing"
+        state = self.inspect()[0]
+        if state == "empty":
+            print("WARNING Empty mount. Verify DATA_PATH before running ./scripts/init.sh.")
+        return state
+
+    def initialize(self):
+        require(not self.running,"Stop delivery before first initialization.")
+        run(COMPOSE+["run","--pull","never","--rm","-T","--no-deps","delivery","init"],
+            "Initialization refused. Confirm the target is empty and writable as UID 10001 and the image is available.")
+        print("PASS Storage initialized. Restrict access until first TOTP enrollment.")
+
+    def start(self):
+        run(COMPOSE+["up","-d","--pull","never","--wait","--wait-timeout","120","delivery"],
+            "Startup failed. Inspect docker compose ps and logs. Keep the backup and do not reinitialize.")
+        print("PASS App Delivery is healthy. Verify HTTPS, sign-in and downloads.")
 
     def stop(self):
         if self.running:
@@ -267,6 +299,7 @@ def backup(dep):
             sidecar.write(checksum+"  "+target.name+"\n")
         partial.rename(target)
         print("PASS Verified backup",target)
+        return target
     finally:
         partial.unlink(missing_ok=True)
 
@@ -324,6 +357,55 @@ def restore(dep,path):
                 dep.restart()
 
 
+def deploy(command):
+    env = ROOT/".env"
+    require(env.is_file() and not env.is_symlink(),
+            "Create .env from .env.example on first install. Keep your existing .env for upgrades.")
+    require("APP_VERSION" not in os.environ, "Unset exported APP_VERSION. The bundle manages it in .env.")
+    version = load_bundle()
+    if command == "install":
+        dep = Deployment()
+        require(dep.image == "app-delivery:" + version, "Use this bundle's APP_VERSION in .env.")
+        require(not dep.cid and dep.check() in ("empty","missing"),
+                "Install requires a new project and empty storage. For existing data follow the upgrade guide.")
+        require(input("Confirm NEW installation on the storage above. Type INIT: ") == "INIT",
+                "Initialization cancelled.")
+        dep.initialize()
+        dep.start()
+        return
+
+    # Resolve the new configuration against the current container before stopping.
+    original = env.read_text()
+    updated, count = re.subn(r"^[ \t]*(?:export[ \t]+)?APP_VERSION[ \t]*=.*$",
+                             "APP_VERSION=" + version, original, flags=re.M)
+    require(count <= 1, "Keep only one APP_VERSION in .env.")
+    if not count:
+        updated += "\nAPP_VERSION=" + version + "\n"
+    os.environ["APP_VERSION"] = version
+    dep = Deployment()
+    require(dep.cid and dep.check() == "existing",
+            "Upgrade requires the existing container and storage. Check the directory and Compose project name.")
+    try:
+        dep.stop()
+        archive = backup(dep)
+        saved = Path(str(archive) + ".env")
+        with saved.open("x") as out:
+            out.write(original)
+        print("PASS Previous settings saved to",saved)
+        with tempfile.NamedTemporaryFile(mode="w", dir=ROOT, delete=False) as out:
+            out.write(updated)
+            out.flush()
+            os.fsync(out.fileno())
+        require(env.read_text() == original, ".env changed during backup. Retry with a single operator.")
+        os.replace(out.name, env)
+    except BaseException:
+        dep.restart()
+        raise
+    del os.environ["APP_VERSION"]
+    require(Deployment().image == dep.image, "Unexpected APP_VERSION. Check the updated .env before starting.")
+    dep.start()
+
+
 def main():
     os.umask(0o077)
     signal.signal(signal.SIGTERM,lambda *_: sys.exit(1))
@@ -333,14 +415,17 @@ def main():
     # Serialize operator actions without writing a lock file or touching live data.
     lock = os.open(ROOT,os.O_RDONLY)
     fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if command == "load":
+        load_bundle()
+        return
+    if command in ("install", "upgrade"):
+        deploy(command)
+        return
     dep = Deployment()
     if command == "check":
         dep.check()
     elif command == "init":
-        require(not dep.running,"Stop delivery before first initialization.")
-        run(COMPOSE+["run","--rm","-T","--no-deps","delivery","init"],
-            "Initialization refused. Confirm the target is empty and writable as UID 10001 and the image is available.")
-        print("PASS Storage initialized. Restrict access until first TOTP enrollment.")
+        dep.initialize()
     elif command == "backup":
         require(dep.exists(),"No volume found. Check project name and DATA_PATH.")
         try:
